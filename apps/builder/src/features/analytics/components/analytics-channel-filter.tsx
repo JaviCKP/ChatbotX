@@ -27,7 +27,9 @@ const keyOf = (value: AnalysisFilterValue): string =>
  */
 export function AnalyticsChannelFilter({
   options,
+  intelligenceEnabled = false,
 }: {
+  intelligenceEnabled?: boolean
   options: AnalysisFilterOption[]
 }) {
   const pathname = usePathname()
@@ -41,7 +43,7 @@ export function AnalyticsChannelFilter({
   if (!active.section.showsSharedFilters) {
     return (
       <div className="ms-auto w-full sm:w-80">
-        <AnalyticsSectionSelect />
+        <AnalyticsSectionSelect intelligenceEnabled={intelligenceEnabled} />
       </div>
     )
   }
@@ -50,9 +52,18 @@ export function AnalyticsChannelFilter({
     <AnalysisChannelFilterView
       getChannelIcon={getChannelIcon}
       // The sections sync the selection client-side, so the update is shallow.
-      onChange={(value) => setFilters(value)}
+      onChange={(value) =>
+        setFilters(
+          value,
+          active.section.id === "conversationIntelligence"
+            ? { history: "push", shallow: true, scroll: false }
+            : { history: "replace" },
+        )
+      }
       options={options}
-      trailing={<AnalyticsSectionSelect />}
+      trailing={
+        <AnalyticsSectionSelect intelligenceEnabled={intelligenceEnabled} />
+      }
       value={{ channels: filters.channels, inboxIds: filters.inboxIds }}
     />
   )

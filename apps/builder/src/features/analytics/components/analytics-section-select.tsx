@@ -28,6 +28,7 @@ type Translator = ReturnType<typeof useTranslations>
  */
 function sectionLabels(t: Translator): Record<AnalyticsSectionId, string> {
   return {
+    conversationIntelligence: t("conversationIntelligence.title"),
     contacts: t("analytics.contacts"),
     conversations: t("analytics.conversations"),
     posts: t("analytics.sections.posts"),
@@ -41,7 +42,11 @@ function sectionLabels(t: Translator): Record<AnalyticsSectionId, string> {
  * the shared Channel / Inbox selection (and nothing else) to the next section.
  * Navigating shows the workspace route skeleton, so no spinner here.
  */
-export function AnalyticsSectionSelect() {
+export function AnalyticsSectionSelect({
+  intelligenceEnabled = false,
+}: {
+  intelligenceEnabled?: boolean
+}) {
   const t = useTranslations()
   const router = useRouter()
   const pathname = usePathname()
@@ -52,7 +57,10 @@ export function AnalyticsSectionSelect() {
   }
 
   const labels = sectionLabels(t)
-  const items = ANALYTICS_SECTIONS.map((section) => ({
+  const items = ANALYTICS_SECTIONS.filter(
+    (section) =>
+      section.id !== "conversationIntelligence" || intelligenceEnabled,
+  ).map((section) => ({
     value: section.id,
     label: labels[section.id],
   }))

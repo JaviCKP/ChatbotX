@@ -1,0 +1,1 @@
+ALTER TABLE "WhatsappCall" ADD COLUMN "aiSummaryGeneration" jsonb;

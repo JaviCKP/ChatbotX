@@ -1,0 +1,115 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f86212ec-96f8-4b3f-9d78-45f374745b05",
+  "prevIds": [
+    "7371ea26-4c3f-4df6-8a26-56ac8e9d1840"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "ConversationIntelligenceSetting",
+        "recoveryCursor"
+      ],
+      "writes": [
+        "s|col|public.ConversationIntelligenceSetting.recoveryCursor",
+        "n|col|public.ConversationIntelligenceSetting.recoveryCursor",
+        "e|col|public.ConversationIntelligenceSetting.recoveryCursor"
+      ],
+      "reads": [
+        "n|tbl|public.ConversationIntelligenceSetting",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "ConversationIntelligenceSetting",
+        "retentionCursor"
+      ],
+      "writes": [
+        "s|col|public.ConversationIntelligenceSetting.retentionCursor",
+        "n|col|public.ConversationIntelligenceSetting.retentionCursor",
+        "e|col|public.ConversationIntelligenceSetting.retentionCursor"
+      ],
+      "reads": [
+        "n|tbl|public.ConversationIntelligenceSetting",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "ConversationIntelligenceSetting",
+        "reconciledAt"
+      ],
+      "writes": [
+        "s|col|public.ConversationIntelligenceSetting.reconciledAt",
+        "n|col|public.ConversationIntelligenceSetting.reconciledAt",
+        "e|col|public.ConversationIntelligenceSetting.reconciledAt"
+      ],
+      "reads": [
+        "n|tbl|public.ConversationIntelligenceSetting",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ConversationIntelligenceSetting",
+        "name": "recoveryCursor",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ConversationIntelligenceSetting",
+        "name": "retentionCursor",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ConversationIntelligenceSetting",
+        "name": "reconciledAt",
+        "type": "timestamp(6) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

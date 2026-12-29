@@ -32,6 +32,7 @@ import { logger } from "../lib/logger"
 import { resolveWorkspaceId } from "../lib/resolve-workspace-id"
 import { runJobWithAuditContext } from "../lib/run-job-with-audit-context"
 import { runWorker } from "../lib/shutdown"
+import { handleAnalyzeConversation } from "./handlers/analyze-conversation"
 import { processConversationSource } from "./handlers/process-conversation-source"
 import { processConversationSourceEmbedding } from "./handlers/process-conversation-source-embedding"
 import { processPendingEmbedding } from "./handlers/process-pending-embeddings"
@@ -97,6 +98,8 @@ function startAIAgentWorker() {
         { workspaceId, source: `ai-agent:${jobData.type}` },
         async () => {
           switch (jobData.type) {
+            case AIJobAction.analyzeConversation:
+              return await handleAnalyzeConversation(jobData.data)
             case AIJobAction.processAIFile:
               await heavyQueue.add(
                 HeavyJobAction.processAIFile,

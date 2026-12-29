@@ -37,6 +37,7 @@ import {
 import { contactScanPublicRouter } from "@/features/contact-scan/api/public"
 import { contactSyncPublicRouter } from "@/features/contact-sync/api/public"
 import { contactsPublicRouter } from "@/features/contacts/api/public"
+import { conversationIntelligencePublicRouter } from "@/features/conversation-intelligence/api/public"
 import { conversationsPublicRouter } from "@/features/conversations/api/public"
 import {
   conversionDestinationsPublicRouter,
@@ -164,6 +165,7 @@ import { workspacesPublicRouter } from "@/features/workspaces/api/account-public
 import { workspaceSettingsPublicRouter } from "@/features/workspaces/api/public"
 
 export const publicRouter = {
+  conversationIntelligence: conversationIntelligencePublicRouter,
   ads: adsPublicRouter,
   aiAgents: aiAgentsPublicRouter,
   aiFiles: aiFilesPublicRouter,

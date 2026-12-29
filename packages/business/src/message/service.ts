@@ -59,6 +59,24 @@ class MessageService extends BaseService {
   withResolvedAttachmentUrls = withResolvedAttachmentUrls
   protected readonly cachePrefix: string = "messages"
 
+  async findManyForIntelligence(
+    workspaceId: string,
+    refs: { id: string; createdAt: Date }[],
+  ) {
+    const repo = await createMessageRepository()
+    return repo.findManyForIntelligence(workspaceId, refs)
+  }
+
+  async listIntelligenceRecovery(input: {
+    workspaceId: string
+    enabledAt: Date
+    after: { createdAt: string; id: string } | null
+    limit: number
+  }) {
+    const repo = await createMessageRepository()
+    return repo.listIntelligenceRecovery(input)
+  }
+
   async findByUncached(props: {
     tx?: DatabaseClient
     sinceTime: Date
@@ -195,6 +213,28 @@ class MessageService extends BaseService {
     const { tx = db, ...params } = props
     const repo = await createMessageRepository(tx)
     return await repo.findById(params)
+  }
+
+  async stampIntelligenceAcceptance(message: MessageModel, acceptedAt: Date) {
+    const repo = await createMessageRepository()
+    await repo.claimContentAttributes({
+      messageId: message.id,
+      workspaceId: message.workspaceId,
+      createdAt: message.createdAt,
+      guardKey: "_conversationIntelligence",
+      overlay: {
+        _conversationIntelligence: {
+          acceptedAt: acceptedAt.toISOString(),
+          sourceSentAt: null,
+          origin: "live",
+        },
+      },
+    })
+    return repo.findById({
+      id: message.id,
+      workspaceId: message.workspaceId,
+      createdAt: message.createdAt,
+    })
   }
 
   async create(

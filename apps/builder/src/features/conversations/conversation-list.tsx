@@ -237,7 +237,10 @@ export default function ConversationList({
     advancedConditionCount +
     countInboxConditions(urlFilters) +
     countAssigneeConditions(urlFilters) +
-    countOrderConditions(urlFilters)
+    countOrderConditions(urlFilters) +
+    (urlFilters.intelligenceOutcomes?.length ?? 0) +
+    (urlFilters.intelligencePriorities?.length ?? 0) +
+    Number(!!urlFilters.needsAttention)
 
   useEffect(() => {
     const subscription = form.watch((values) => {

@@ -72,6 +72,7 @@ import { purgePlatformAiUsage } from "./handlers/purge-platform-ai-usage"
 import { purgeWhatsappSignupSessions } from "./handlers/purge-whatsapp-signup-sessions"
 import { purgeWorkspaces } from "./handlers/purge-workspaces"
 import { reconcileBroadcasts } from "./handlers/reconcile-broadcasts"
+import { reconcileConversationIntelligence } from "./handlers/reconcile-conversation-intelligence"
 import { reconcileMetaCatalogSyncs } from "./handlers/reconcile-meta-catalog-syncs"
 import { reconcileTenants } from "./handlers/reconcile-tenants"
 import { recoverSocialPostTargets } from "./handlers/recover-social-post-targets"
@@ -305,6 +306,8 @@ async function startScheduleWorker() {
               await scanContactSyncRuns()
               return
 
+            case ScheduleJobData.reconcileConversationIntelligence:
+              return await reconcileConversationIntelligence()
             case ScheduleJobData.reconcileMetaCatalogSyncs:
               await reconcileMetaCatalogSyncs()
               return

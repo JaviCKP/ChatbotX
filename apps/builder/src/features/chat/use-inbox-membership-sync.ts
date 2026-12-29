@@ -130,6 +130,7 @@ export function useInboxMembershipSync(
     if (!hasIntervalFilter) {
       return
     }
+    const intervalMs = FILTER_REFRESH_INTERVAL_MS
     let lastPassAt = Date.now()
     const refresh = () => {
       if (document.visibilityState !== "visible") {
@@ -141,11 +142,11 @@ export function useInboxMembershipSync(
     }
     // Coming back to the tab only catches up when a pass is actually due.
     const refreshWhenDue = () => {
-      if (Date.now() - lastPassAt >= FILTER_REFRESH_INTERVAL_MS) {
+      if (Date.now() - lastPassAt >= intervalMs) {
         refresh()
       }
     }
-    const timer = setInterval(refresh, FILTER_REFRESH_INTERVAL_MS)
+    const timer = setInterval(refresh, intervalMs)
     document.addEventListener("visibilitychange", refreshWhenDue)
     return () => {
       clearInterval(timer)

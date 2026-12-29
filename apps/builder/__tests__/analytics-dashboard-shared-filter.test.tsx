@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
+  enabled: vi.fn(),
   filter: vi.fn((_props: unknown) => null),
   hasPermission: vi.fn((_permissions: unknown, _name: string) => true),
   sync: vi.fn(() => null),
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@chatbotx.io/business", () => ({
+  intelligenceIssuesEnabled: mocks.enabled,
   inboxService: { listAnalyticsFilterOptions: mocks.filterOptions },
   isBillingEnabled: async () => false,
 }))
@@ -87,14 +89,18 @@ beforeEach(() => {
 })
 
 describe("dashboard layout", () => {
-  test("renders the shared filter row once, with the inbox options", async () => {
+  test.each([
+    true,
+    false,
+  ])("renders one shared filter with intelligenceEnabled=%s", async (intelligenceEnabled) => {
+    mocks.enabled.mockReturnValue(intelligenceEnabled)
     renderToStaticMarkup(
       await Layout({ children: <span data-section />, params }),
     )
 
     expect(mocks.filter).toHaveBeenCalledTimes(1)
     expect(mocks.filter).toHaveBeenCalledWith(
-      { options: [{ id: "inbox-1" }] },
+      { intelligenceEnabled, options: [{ id: "inbox-1" }] },
       undefined,
     )
   })

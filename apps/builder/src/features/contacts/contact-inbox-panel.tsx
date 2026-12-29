@@ -18,6 +18,7 @@ import { PlusIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CreateContactAppointmentDialog } from "@/features/appointment-management/components/inbox/create-contact-appointment-dialog"
+import { InsightsPanel } from "@/features/conversation-intelligence/components/insights-panel"
 import { ContactOrdersSection } from "@/features/orders/components/inbox/contact-orders-section"
 import { CreateInboxOrderForm } from "@/features/orders/components/inbox/create-inbox-order-form"
 import { ContactPipelinesSection } from "@/features/pipelines/components/inbox/contact-pipelines-section"
@@ -41,7 +42,7 @@ import { contactDisplayName } from "./lib/contact-display-name"
 import { contactTagsQueryOptions } from "./lib/contact-tags-query"
 import type { GetContactResponse } from "./schema/query"
 
-type PanelTab = "info" | "createOrder"
+type PanelTab = "info" | "createOrder" | "insights"
 
 /** The active tab takes the brand's colour, so a white-label theme carries through. */
 const BRAND_TAB_CLASS =
@@ -292,6 +293,9 @@ export const ContactInboxPanel = ({
         <TabsTrigger className={BRAND_TAB_CLASS} value="createOrder">
           {t("orders.inboxPanel.tabs.createOrder")}
         </TabsTrigger>
+        <TabsTrigger className={BRAND_TAB_CLASS} value="insights">
+          {t("conversationIntelligence.insights")}
+        </TabsTrigger>
       </TabsList>
       <TabsContent className="flex flex-col gap-2" value="info">
         <ContactDetail
@@ -346,6 +350,15 @@ export const ContactInboxPanel = ({
             workspaceId={workspaceId}
           />
         ) : null}
+      </TabsContent>
+      <TabsContent value="insights">
+        {activeConversationId && (
+          <InsightsPanel
+            conversationId={activeConversationId}
+            key={activeConversationId}
+            workspaceId={workspaceId}
+          />
+        )}
       </TabsContent>
       <TabsContent value="createOrder">
         {contactData?.id && activeConversationId ? (

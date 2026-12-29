@@ -73,6 +73,7 @@ import {
   type PostThreadKey,
   postThreadMatchesSql,
 } from "../channel-post/comments"
+import type { IntelligenceFilters } from "../conversation-intelligence/snapshots"
 
 type QueryWhere = Record<string, unknown>
 
@@ -125,7 +126,9 @@ export type InboxSourceFilter = {
  * Ids arrive already resolved in the workspace by the caller (see the business
  * `listInboxPage`), so this layer never re-validates them.
  */
-export type InboxListFilters = {
+export type InboxListFilters = IntelligenceFilters & {
+  /** Server validated snapshot ids; never accepted from a caller. */
+  intelligenceConversationIds?: string[]
   botCategory?: ConversationBotCategory
   botEnabled?: boolean | null
   assignedId?: string | null
@@ -830,6 +833,13 @@ export function buildInboxListWhere(
 ): QueryWhere {
   const tags = filters.tags ?? []
   const where: QueryWhere = { workspaceId }
+  if (filters.intelligenceConversationIds !== undefined) {
+    where.id = {
+      in: filters.intelligenceConversationIds.length
+        ? filters.intelligenceConversationIds
+        : ["0"],
+    }
+  }
 
   const archived = archivedWhere[resolveResolution(filters)]
   if (archived) {

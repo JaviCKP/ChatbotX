@@ -67,6 +67,7 @@ import type {
   ChatJobSendFlowStep,
   ChatJobSendTyping,
 } from "@chatbotx.io/worker-config"
+import { acceptIntelligenceMessage } from "../../ai-agent/lib/accept-intelligence-message"
 import {
   readCommentAutomationAnchor,
   settleCommentAutomationDelivered,
@@ -388,6 +389,24 @@ export const recordOutgoingWebhookEvent = async (
     },
     kind,
   )
+  if (kind.event === "sent") {
+    try {
+      const stored = await messageService.findById({
+        workspaceId: conversation.workspaceId,
+        id: message.id,
+        // BullMQ serializes the queued message's Date as an ISO string.
+        createdAt: new Date(message.createdAt),
+      })
+      if (stored) {
+        await acceptIntelligenceMessage(stored, true)
+      }
+    } catch (err) {
+      logger.warn(
+        { err, messageId: message.id },
+        "Conversation intelligence send acceptance failed",
+      )
+    }
+  }
 }
 
 export async function sendMessageToChannel(

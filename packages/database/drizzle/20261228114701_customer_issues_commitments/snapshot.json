@@ -1,0 +1,2701 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "de6c91e4-6d98-4901-8962-f731537d0f40",
+  "prevIds": [
+    "7f501347-b220-4d05-a64c-05c935a34991"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "customerCommitmentState"
+      ],
+      "writes": [
+        "s|enum|public.customerCommitmentState",
+        "n|enum|public.customerCommitmentState",
+        "e|enum|public.customerCommitmentState",
+        "n|type|public.customerCommitmentState"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "customerIssueEventType"
+      ],
+      "writes": [
+        "s|enum|public.customerIssueEventType",
+        "n|enum|public.customerIssueEventType",
+        "e|enum|public.customerIssueEventType",
+        "n|type|public.customerIssueEventType"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "customerIssueOutcome"
+      ],
+      "writes": [
+        "s|enum|public.customerIssueOutcome",
+        "n|enum|public.customerIssueOutcome",
+        "e|enum|public.customerIssueOutcome",
+        "n|type|public.customerIssueOutcome"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "customerIssuePriority"
+      ],
+      "writes": [
+        "s|enum|public.customerIssuePriority",
+        "n|enum|public.customerIssuePriority",
+        "e|enum|public.customerIssuePriority",
+        "n|type|public.customerIssuePriority"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "customerIssueState"
+      ],
+      "writes": [
+        "s|enum|public.customerIssueState",
+        "n|enum|public.customerIssueState",
+        "e|enum|public.customerIssueState",
+        "n|type|public.customerIssueState"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerCommitment"
+      ],
+      "writes": [
+        "s|tbl|public.CustomerCommitment",
+        "n|tbl|public.CustomerCommitment",
+        "e|tbl|public.CustomerCommitment",
+        "n|rel|public.CustomerCommitment",
+        "n|type|public.CustomerCommitment",
+        "n|rel|public.CustomerCommitment_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.customerCommitmentState"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssueEvent"
+      ],
+      "writes": [
+        "s|tbl|public.CustomerIssueEvent",
+        "n|tbl|public.CustomerIssueEvent",
+        "e|tbl|public.CustomerIssueEvent",
+        "n|rel|public.CustomerIssueEvent",
+        "n|type|public.CustomerIssueEvent",
+        "n|rel|public.CustomerIssueEvent_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.customerIssueEventType"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssue"
+      ],
+      "writes": [
+        "s|tbl|public.CustomerIssue",
+        "n|tbl|public.CustomerIssue",
+        "e|tbl|public.CustomerIssue",
+        "n|rel|public.CustomerIssue",
+        "n|type|public.CustomerIssue",
+        "n|rel|public.CustomerIssue_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.customerIssueState",
+        "n|enum|public.customerIssueOutcome",
+        "n|enum|public.customerIssuePriority"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssueOccurrence"
+      ],
+      "writes": [
+        "s|tbl|public.CustomerIssueOccurrence",
+        "n|tbl|public.CustomerIssueOccurrence",
+        "e|tbl|public.CustomerIssueOccurrence",
+        "n|rel|public.CustomerIssueOccurrence",
+        "n|type|public.CustomerIssueOccurrence",
+        "n|rel|public.CustomerIssueOccurrence_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.customerIssueOutcome",
+        "n|enum|public.customerIssuePriority"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "ConversationAnalysis",
+        "details"
+      ],
+      "writes": [
+        "s|col|public.ConversationAnalysis.details",
+        "n|col|public.ConversationAnalysis.details",
+        "e|col|public.ConversationAnalysis.details"
+      ],
+      "reads": [
+        "n|tbl|public.ConversationAnalysis",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerCommitment",
+        "CustomerCommitment_workspaceId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerCommitment_workspaceId_idx",
+        "n|idx|public.CustomerCommitment_workspaceId_idx",
+        "e|idx|public.CustomerCommitment_workspaceId_idx",
+        "n|rel|public.CustomerCommitment_workspaceId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|col|public.CustomerCommitment.workspaceId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerCommitment",
+        "CustomerCommitment_issueId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerCommitment_issueId_idx",
+        "n|idx|public.CustomerCommitment_issueId_idx",
+        "e|idx|public.CustomerCommitment_issueId_idx",
+        "n|rel|public.CustomerCommitment_issueId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|col|public.CustomerCommitment.issueId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerCommitment",
+        "CustomerCommitment_episodeId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerCommitment_episodeId_idx",
+        "n|idx|public.CustomerCommitment_episodeId_idx",
+        "e|idx|public.CustomerCommitment_episodeId_idx",
+        "n|rel|public.CustomerCommitment_episodeId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|col|public.CustomerCommitment.episodeId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerCommitment",
+        "CustomerCommitment_analysisId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerCommitment_analysisId_idx",
+        "n|idx|public.CustomerCommitment_analysisId_idx",
+        "e|idx|public.CustomerCommitment_analysisId_idx",
+        "n|rel|public.CustomerCommitment_analysisId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|col|public.CustomerCommitment.analysisId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerCommitment",
+        "CustomerCommitment_candidate_key"
+      ],
+      "writes": [
+        "s|idx|public.CustomerCommitment_candidate_key",
+        "n|idx|public.CustomerCommitment_candidate_key",
+        "e|idx|public.CustomerCommitment_candidate_key",
+        "n|rel|public.CustomerCommitment_candidate_key"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|col|public.CustomerCommitment.episodeId",
+        "n|col|public.CustomerCommitment.candidateKey"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssueEvent",
+        "CustomerIssueEvent_workspaceId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssueEvent_workspaceId_idx",
+        "n|idx|public.CustomerIssueEvent_workspaceId_idx",
+        "e|idx|public.CustomerIssueEvent_workspaceId_idx",
+        "n|rel|public.CustomerIssueEvent_workspaceId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueEvent",
+        "n|sch|public",
+        "n|col|public.CustomerIssueEvent.workspaceId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssueEvent",
+        "CustomerIssueEvent_issueId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssueEvent_issueId_idx",
+        "n|idx|public.CustomerIssueEvent_issueId_idx",
+        "e|idx|public.CustomerIssueEvent_issueId_idx",
+        "n|rel|public.CustomerIssueEvent_issueId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueEvent",
+        "n|sch|public",
+        "n|col|public.CustomerIssueEvent.issueId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssueEvent",
+        "CustomerIssueEvent_commitmentId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssueEvent_commitmentId_idx",
+        "n|idx|public.CustomerIssueEvent_commitmentId_idx",
+        "e|idx|public.CustomerIssueEvent_commitmentId_idx",
+        "n|rel|public.CustomerIssueEvent_commitmentId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueEvent",
+        "n|sch|public",
+        "n|col|public.CustomerIssueEvent.commitmentId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssueEvent",
+        "CustomerIssueEvent_operation_key"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssueEvent_operation_key",
+        "n|idx|public.CustomerIssueEvent_operation_key",
+        "e|idx|public.CustomerIssueEvent_operation_key",
+        "n|rel|public.CustomerIssueEvent_operation_key"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueEvent",
+        "n|sch|public",
+        "n|col|public.CustomerIssueEvent.workspaceId",
+        "n|col|public.CustomerIssueEvent.operationId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssue",
+        "CustomerIssue_workspaceId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssue_workspaceId_idx",
+        "n|idx|public.CustomerIssue_workspaceId_idx",
+        "e|idx|public.CustomerIssue_workspaceId_idx",
+        "n|rel|public.CustomerIssue_workspaceId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssue",
+        "n|sch|public",
+        "n|col|public.CustomerIssue.workspaceId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssue",
+        "CustomerIssue_contactId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssue_contactId_idx",
+        "n|idx|public.CustomerIssue_contactId_idx",
+        "e|idx|public.CustomerIssue_contactId_idx",
+        "n|rel|public.CustomerIssue_contactId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssue",
+        "n|sch|public",
+        "n|col|public.CustomerIssue.contactId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssue",
+        "CustomerIssue_inboxId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssue_inboxId_idx",
+        "n|idx|public.CustomerIssue_inboxId_idx",
+        "e|idx|public.CustomerIssue_inboxId_idx",
+        "n|rel|public.CustomerIssue_inboxId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssue",
+        "n|sch|public",
+        "n|col|public.CustomerIssue.inboxId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssue",
+        "CustomerIssue_canonicalId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssue_canonicalId_idx",
+        "n|idx|public.CustomerIssue_canonicalId_idx",
+        "e|idx|public.CustomerIssue_canonicalId_idx",
+        "n|rel|public.CustomerIssue_canonicalId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssue",
+        "n|sch|public",
+        "n|col|public.CustomerIssue.canonicalId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssueOccurrence",
+        "CustomerIssueOccurrence_workspaceId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssueOccurrence_workspaceId_idx",
+        "n|idx|public.CustomerIssueOccurrence_workspaceId_idx",
+        "e|idx|public.CustomerIssueOccurrence_workspaceId_idx",
+        "n|rel|public.CustomerIssueOccurrence_workspaceId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueOccurrence",
+        "n|sch|public",
+        "n|col|public.CustomerIssueOccurrence.workspaceId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssueOccurrence",
+        "CustomerIssueOccurrence_issueId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssueOccurrence_issueId_idx",
+        "n|idx|public.CustomerIssueOccurrence_issueId_idx",
+        "e|idx|public.CustomerIssueOccurrence_issueId_idx",
+        "n|rel|public.CustomerIssueOccurrence_issueId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueOccurrence",
+        "n|sch|public",
+        "n|col|public.CustomerIssueOccurrence.issueId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssueOccurrence",
+        "CustomerIssueOccurrence_episodeId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssueOccurrence_episodeId_idx",
+        "n|idx|public.CustomerIssueOccurrence_episodeId_idx",
+        "e|idx|public.CustomerIssueOccurrence_episodeId_idx",
+        "n|rel|public.CustomerIssueOccurrence_episodeId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueOccurrence",
+        "n|sch|public",
+        "n|col|public.CustomerIssueOccurrence.episodeId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssueOccurrence",
+        "CustomerIssueOccurrence_analysisId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssueOccurrence_analysisId_idx",
+        "n|idx|public.CustomerIssueOccurrence_analysisId_idx",
+        "e|idx|public.CustomerIssueOccurrence_analysisId_idx",
+        "n|rel|public.CustomerIssueOccurrence_analysisId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueOccurrence",
+        "n|sch|public",
+        "n|col|public.CustomerIssueOccurrence.analysisId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssueOccurrence",
+        "CustomerIssueOccurrence_proposedIssueId_idx"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssueOccurrence_proposedIssueId_idx",
+        "n|idx|public.CustomerIssueOccurrence_proposedIssueId_idx",
+        "e|idx|public.CustomerIssueOccurrence_proposedIssueId_idx",
+        "n|rel|public.CustomerIssueOccurrence_proposedIssueId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueOccurrence",
+        "n|sch|public",
+        "n|col|public.CustomerIssueOccurrence.proposedIssueId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIssueOccurrence",
+        "CustomerIssueOccurrence_candidate_key"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIssueOccurrence_candidate_key",
+        "n|idx|public.CustomerIssueOccurrence_candidate_key",
+        "e|idx|public.CustomerIssueOccurrence_candidate_key",
+        "n|rel|public.CustomerIssueOccurrence_candidate_key"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueOccurrence",
+        "n|sch|public",
+        "n|col|public.CustomerIssueOccurrence.episodeId",
+        "n|col|public.CustomerIssueOccurrence.candidateKey"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerCommitment"
+      ],
+      "writes": [
+        "s|fk|public.CustomerCommitment.CustomerCommitment_workspaceId_Workspace_id_fkey",
+        "n|fk|public.CustomerCommitment.CustomerCommitment_workspaceId_Workspace_id_fkey",
+        "e|fk|public.CustomerCommitment.CustomerCommitment_workspaceId_Workspace_id_fkey",
+        "n|con|public.CustomerCommitment.CustomerCommitment_workspaceId_Workspace_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|tbl|public.Workspace",
+        "n|sch|public",
+        "n|col|public.CustomerCommitment.workspaceId",
+        "n|col|public.Workspace.id",
+        "e|uniqueness|public.Workspace.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerCommitment"
+      ],
+      "writes": [
+        "s|fk|public.CustomerCommitment.CustomerCommitment_issueId_CustomerIssue_id_fkey",
+        "n|fk|public.CustomerCommitment.CustomerCommitment_issueId_CustomerIssue_id_fkey",
+        "e|fk|public.CustomerCommitment.CustomerCommitment_issueId_CustomerIssue_id_fkey",
+        "n|con|public.CustomerCommitment.CustomerCommitment_issueId_CustomerIssue_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|tbl|public.CustomerIssue",
+        "n|sch|public",
+        "n|col|public.CustomerCommitment.issueId",
+        "n|col|public.CustomerIssue.id",
+        "e|uniqueness|public.CustomerIssue.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerCommitment"
+      ],
+      "writes": [
+        "s|fk|public.CustomerCommitment.CustomerCommitment_episodeId_ConversationEpisode_id_fkey",
+        "n|fk|public.CustomerCommitment.CustomerCommitment_episodeId_ConversationEpisode_id_fkey",
+        "e|fk|public.CustomerCommitment.CustomerCommitment_episodeId_ConversationEpisode_id_fkey",
+        "n|con|public.CustomerCommitment.CustomerCommitment_episodeId_ConversationEpisode_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|tbl|public.ConversationEpisode",
+        "n|sch|public",
+        "n|col|public.CustomerCommitment.episodeId",
+        "n|col|public.ConversationEpisode.id",
+        "e|uniqueness|public.ConversationEpisode.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerCommitment"
+      ],
+      "writes": [
+        "s|fk|public.CustomerCommitment.CustomerCommitment_analysisId_ConversationAnalysis_id_fkey",
+        "n|fk|public.CustomerCommitment.CustomerCommitment_analysisId_ConversationAnalysis_id_fkey",
+        "e|fk|public.CustomerCommitment.CustomerCommitment_analysisId_ConversationAnalysis_id_fkey",
+        "n|con|public.CustomerCommitment.CustomerCommitment_analysisId_ConversationAnalysis_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|tbl|public.ConversationAnalysis",
+        "n|sch|public",
+        "n|col|public.CustomerCommitment.analysisId",
+        "n|col|public.ConversationAnalysis.id",
+        "e|uniqueness|public.ConversationAnalysis.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssueEvent"
+      ],
+      "writes": [
+        "s|fk|public.CustomerIssueEvent.CustomerIssueEvent_workspaceId_Workspace_id_fkey",
+        "n|fk|public.CustomerIssueEvent.CustomerIssueEvent_workspaceId_Workspace_id_fkey",
+        "e|fk|public.CustomerIssueEvent.CustomerIssueEvent_workspaceId_Workspace_id_fkey",
+        "n|con|public.CustomerIssueEvent.CustomerIssueEvent_workspaceId_Workspace_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueEvent",
+        "n|sch|public",
+        "n|tbl|public.Workspace",
+        "n|sch|public",
+        "n|col|public.CustomerIssueEvent.workspaceId",
+        "n|col|public.Workspace.id",
+        "e|uniqueness|public.Workspace.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssueEvent"
+      ],
+      "writes": [
+        "s|fk|public.CustomerIssueEvent.CustomerIssueEvent_issueId_CustomerIssue_id_fkey",
+        "n|fk|public.CustomerIssueEvent.CustomerIssueEvent_issueId_CustomerIssue_id_fkey",
+        "e|fk|public.CustomerIssueEvent.CustomerIssueEvent_issueId_CustomerIssue_id_fkey",
+        "n|con|public.CustomerIssueEvent.CustomerIssueEvent_issueId_CustomerIssue_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueEvent",
+        "n|sch|public",
+        "n|tbl|public.CustomerIssue",
+        "n|sch|public",
+        "n|col|public.CustomerIssueEvent.issueId",
+        "n|col|public.CustomerIssue.id",
+        "e|uniqueness|public.CustomerIssue.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssueEvent"
+      ],
+      "writes": [
+        "s|fk|public.CustomerIssueEvent.CustomerIssueEvent_commitmentId_CustomerCommitment_id_fkey",
+        "n|fk|public.CustomerIssueEvent.CustomerIssueEvent_commitmentId_CustomerCommitment_id_fkey",
+        "e|fk|public.CustomerIssueEvent.CustomerIssueEvent_commitmentId_CustomerCommitment_id_fkey",
+        "n|con|public.CustomerIssueEvent.CustomerIssueEvent_commitmentId_CustomerCommitment_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueEvent",
+        "n|sch|public",
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|col|public.CustomerIssueEvent.commitmentId",
+        "n|col|public.CustomerCommitment.id",
+        "e|uniqueness|public.CustomerCommitment.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssue"
+      ],
+      "writes": [
+        "s|fk|public.CustomerIssue.CustomerIssue_workspaceId_Workspace_id_fkey",
+        "n|fk|public.CustomerIssue.CustomerIssue_workspaceId_Workspace_id_fkey",
+        "e|fk|public.CustomerIssue.CustomerIssue_workspaceId_Workspace_id_fkey",
+        "n|con|public.CustomerIssue.CustomerIssue_workspaceId_Workspace_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssue",
+        "n|sch|public",
+        "n|tbl|public.Workspace",
+        "n|sch|public",
+        "n|col|public.CustomerIssue.workspaceId",
+        "n|col|public.Workspace.id",
+        "e|uniqueness|public.Workspace.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssue"
+      ],
+      "writes": [
+        "s|fk|public.CustomerIssue.CustomerIssue_contactId_Contact_id_fkey",
+        "n|fk|public.CustomerIssue.CustomerIssue_contactId_Contact_id_fkey",
+        "e|fk|public.CustomerIssue.CustomerIssue_contactId_Contact_id_fkey",
+        "n|con|public.CustomerIssue.CustomerIssue_contactId_Contact_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssue",
+        "n|sch|public",
+        "n|tbl|public.Contact",
+        "n|sch|public",
+        "n|col|public.CustomerIssue.contactId",
+        "n|col|public.Contact.id",
+        "e|uniqueness|public.Contact.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssue"
+      ],
+      "writes": [
+        "s|fk|public.CustomerIssue.CustomerIssue_inboxId_Inbox_id_fkey",
+        "n|fk|public.CustomerIssue.CustomerIssue_inboxId_Inbox_id_fkey",
+        "e|fk|public.CustomerIssue.CustomerIssue_inboxId_Inbox_id_fkey",
+        "n|con|public.CustomerIssue.CustomerIssue_inboxId_Inbox_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssue",
+        "n|sch|public",
+        "n|tbl|public.Inbox",
+        "n|sch|public",
+        "n|col|public.CustomerIssue.inboxId",
+        "n|col|public.Inbox.id",
+        "e|uniqueness|public.Inbox.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssueOccurrence"
+      ],
+      "writes": [
+        "s|fk|public.CustomerIssueOccurrence.CustomerIssueOccurrence_workspaceId_Workspace_id_fkey",
+        "n|fk|public.CustomerIssueOccurrence.CustomerIssueOccurrence_workspaceId_Workspace_id_fkey",
+        "e|fk|public.CustomerIssueOccurrence.CustomerIssueOccurrence_workspaceId_Workspace_id_fkey",
+        "n|con|public.CustomerIssueOccurrence.CustomerIssueOccurrence_workspaceId_Workspace_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueOccurrence",
+        "n|sch|public",
+        "n|tbl|public.Workspace",
+        "n|sch|public",
+        "n|col|public.CustomerIssueOccurrence.workspaceId",
+        "n|col|public.Workspace.id",
+        "e|uniqueness|public.Workspace.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssueOccurrence"
+      ],
+      "writes": [
+        "s|fk|public.CustomerIssueOccurrence.CustomerIssueOccurrence_issueId_CustomerIssue_id_fkey",
+        "n|fk|public.CustomerIssueOccurrence.CustomerIssueOccurrence_issueId_CustomerIssue_id_fkey",
+        "e|fk|public.CustomerIssueOccurrence.CustomerIssueOccurrence_issueId_CustomerIssue_id_fkey",
+        "n|con|public.CustomerIssueOccurrence.CustomerIssueOccurrence_issueId_CustomerIssue_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueOccurrence",
+        "n|sch|public",
+        "n|tbl|public.CustomerIssue",
+        "n|sch|public",
+        "n|col|public.CustomerIssueOccurrence.issueId",
+        "n|col|public.CustomerIssue.id",
+        "e|uniqueness|public.CustomerIssue.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssueOccurrence"
+      ],
+      "writes": [
+        "s|fk|public.CustomerIssueOccurrence.CustomerIssueOccurrence_episodeId_ConversationEpisode_id_fkey",
+        "n|fk|public.CustomerIssueOccurrence.CustomerIssueOccurrence_episodeId_ConversationEpisode_id_fkey",
+        "e|fk|public.CustomerIssueOccurrence.CustomerIssueOccurrence_episodeId_ConversationEpisode_id_fkey",
+        "n|con|public.CustomerIssueOccurrence.CustomerIssueOccurrence_episodeId_ConversationEpisode_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueOccurrence",
+        "n|sch|public",
+        "n|tbl|public.ConversationEpisode",
+        "n|sch|public",
+        "n|col|public.CustomerIssueOccurrence.episodeId",
+        "n|col|public.ConversationEpisode.id",
+        "e|uniqueness|public.ConversationEpisode.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssueOccurrence"
+      ],
+      "writes": [
+        "s|fk|public.CustomerIssueOccurrence.CustomerIssueOccurrence_analysisId_ConversationAnalysis_id_fkey",
+        "n|fk|public.CustomerIssueOccurrence.CustomerIssueOccurrence_analysisId_ConversationAnalysis_id_fkey",
+        "e|fk|public.CustomerIssueOccurrence.CustomerIssueOccurrence_analysisId_ConversationAnalysis_id_fkey",
+        "n|con|public.CustomerIssueOccurrence.CustomerIssueOccurrence_analysisId_ConversationAnalysis_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueOccurrence",
+        "n|sch|public",
+        "n|tbl|public.ConversationAnalysis",
+        "n|sch|public",
+        "n|col|public.CustomerIssueOccurrence.analysisId",
+        "n|col|public.ConversationAnalysis.id",
+        "e|uniqueness|public.ConversationAnalysis.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "CustomerCommitment",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "CustomerIssueEvent",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "CustomerIssue",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "CustomerIssueOccurrence",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "customerCommitmentState",
+        "values": [
+          "PENDING",
+          "VERIFIED",
+          "CANCELLED"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "customerIssueEventType",
+        "values": [
+          "DETECTED",
+          "CORRECT",
+          "REOPEN",
+          "MERGE",
+          "SPLIT",
+          "MOVE",
+          "REVIEW",
+          "VERIFY"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "customerIssueOutcome",
+        "values": [
+          "RESOLVED",
+          "PARTIALLY_RESOLVED",
+          "UNRESOLVED",
+          "WAITING_CUSTOMER",
+          "WAITING_BUSINESS",
+          "ABANDONED",
+          "UNKNOWN"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "customerIssuePriority",
+        "values": [
+          "URGENT",
+          "HIGH",
+          "MEDIUM",
+          "LOW",
+          "NONE"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "customerIssueState",
+        "values": [
+          "OPEN",
+          "CLOSED"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ConversationAnalysis",
+        "name": "details",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "createdAt",
+        "type": "timestamp(6) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "updatedAt",
+        "type": "timestamp(6) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "workspaceId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "issueId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "episodeId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "analysisId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "candidateKey",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "responsibleParty",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "dueAt",
+        "type": "timestamp(6) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "refs",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "state",
+        "type": "customerCommitmentState",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'PENDING'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "verifiedAt",
+        "type": "timestamp(6) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "createdAt",
+        "type": "timestamp(6) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "updatedAt",
+        "type": "timestamp(6) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "workspaceId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "issueId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "commitmentId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "type",
+        "type": "customerIssueEventType",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "operationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "actor",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "payload",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "createdAt",
+        "type": "timestamp(6) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "updatedAt",
+        "type": "timestamp(6) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "workspaceId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "contactId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "inboxId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "intent",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "businessKey",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "canonicalId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "state",
+        "type": "customerIssueState",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'OPEN'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "outcome",
+        "type": "customerIssueOutcome",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'UNKNOWN'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "priority",
+        "type": "customerIssuePriority",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'NONE'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "firstReportedAt",
+        "type": "timestamp(6) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "firstResolvedAt",
+        "type": "timestamp(6) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "createdAt",
+        "type": "timestamp(6) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "updatedAt",
+        "type": "timestamp(6) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "workspaceId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "issueId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "episodeId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "analysisId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "candidateKey",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "refs",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "outcome",
+        "type": "customerIssueOutcome",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "priority",
+        "type": "customerIssuePriority",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "proposedIssueId",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "reviewVersion",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "CustomerCommitment_workspaceId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "workspaceId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "CustomerCommitment_issueId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "issueId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "CustomerCommitment_episodeId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "episodeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "CustomerCommitment_analysisId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "analysisId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "CustomerCommitment_candidate_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "episodeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "candidateKey",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "CustomerIssueEvent_workspaceId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "workspaceId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "CustomerIssueEvent_issueId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "issueId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "CustomerIssueEvent_commitmentId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "commitmentId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "CustomerIssueEvent_operation_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "workspaceId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "operationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "CustomerIssue_workspaceId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "workspaceId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "CustomerIssue_contactId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "contactId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "CustomerIssue_inboxId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "inboxId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "CustomerIssue_canonicalId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "canonicalId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "CustomerIssueOccurrence_workspaceId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "workspaceId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "CustomerIssueOccurrence_issueId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "issueId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "CustomerIssueOccurrence_episodeId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "episodeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "CustomerIssueOccurrence_analysisId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "analysisId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "CustomerIssueOccurrence_proposedIssueId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "proposedIssueId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "CustomerIssueOccurrence_candidate_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "episodeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "candidateKey",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "CustomerCommitment_workspaceId_Workspace_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "workspaceId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Workspace",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "CustomerCommitment_issueId_CustomerIssue_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "issueId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "CustomerIssue",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "CustomerCommitment_episodeId_ConversationEpisode_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "episodeId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "ConversationEpisode",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "CustomerCommitment_analysisId_ConversationAnalysis_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "analysisId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "ConversationAnalysis",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "CustomerIssueEvent_workspaceId_Workspace_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "workspaceId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Workspace",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "CustomerIssueEvent_issueId_CustomerIssue_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "issueId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "CustomerIssue",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "CustomerIssueEvent_commitmentId_CustomerCommitment_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "commitmentId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "CustomerCommitment",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "CustomerIssue_workspaceId_Workspace_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "workspaceId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Workspace",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "CustomerIssue_contactId_Contact_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "contactId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Contact",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "CustomerIssue_inboxId_Inbox_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "inboxId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Inbox",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "CustomerIssueOccurrence_workspaceId_Workspace_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "workspaceId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Workspace",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "CustomerIssueOccurrence_issueId_CustomerIssue_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "issueId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "CustomerIssue",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "CustomerIssueOccurrence_episodeId_ConversationEpisode_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "episodeId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "ConversationEpisode",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "CustomerIssueOccurrence_analysisId_ConversationAnalysis_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "analysisId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "ConversationAnalysis",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "CustomerCommitment_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "CustomerIssueEvent_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "CustomerIssue_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "CustomerIssueOccurrence_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

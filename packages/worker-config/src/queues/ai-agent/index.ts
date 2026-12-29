@@ -35,6 +35,7 @@ export const TRANSLATION_JOB_PRIORITY = 3
 export const TRANSLATION_JOB_MAX_MESSAGES = 20
 
 export const AIJobAction = {
+  analyzeConversation: "analyzeConversation",
   processAIFile: "processAIFile",
   processPendingEmbedding: "processPendingEmbedding",
   summarizeConversation: "summarizeConversation",
@@ -210,7 +211,24 @@ const aiJobTranslateMessagesSchema = z.object({
   }),
 })
 
+export const intelligenceJobSchema = z.strictObject({
+  workspaceId: z.string().min(1),
+  conversationId: z.string().min(1),
+  episodeId: z.string().min(1),
+  sourceRevision: z.number().int().positive(),
+  settingsVersion: z.number().int().positive(),
+  dueAt: z.iso.datetime(),
+})
+const aiJobAnalyzeConversationSchema = z.object({
+  type: z.literal(AIJobAction.analyzeConversation),
+  data: intelligenceJobSchema,
+})
+export type AIJobAnalyzeConversation = z.infer<
+  typeof aiJobAnalyzeConversationSchema
+>
+
 export const aiJobDataSchema = z.discriminatedUnion("type", [
+  aiJobAnalyzeConversationSchema,
   aiJobProcessFileSchema,
   aiJobProcessPendingEmbeddingSchema,
   aiJobSummarizeConversationSchema,
@@ -303,3 +321,40 @@ export const aiAgentQueue = isNoRedisEnv()
       connection: getQueueConnection(queueNames.enum.aiAgent),
       defaultJobOptions,
     })
+
+/** Transport dedupe only; the database lease remains authoritative. */
+export async function enqueueConversationIntelligence(
+  data: AIJobAnalyzeConversation["data"],
+) {
+  const jobId = `ci-${data.workspaceId}-${data.episodeId}-${data.sourceRevision}-${data.settingsVersion}`
+  const existing = await aiAgentQueue.getJob(jobId)
+  const delay = Math.max(0, Date.parse(data.dueAt) - Date.now())
+  if (existing) {
+    const state = await existing.getState()
+    if (state === "delayed") {
+      if (delay === 0) {
+        await existing.promote()
+      } else {
+        await existing.changeDelay(delay)
+      }
+      return
+    }
+    if (state !== "completed" && state !== "failed") {
+      return
+    }
+    await existing.remove()
+  }
+  await aiAgentQueue.add(
+    AIJobAction.analyzeConversation,
+    { type: AIJobAction.analyzeConversation, data },
+    {
+      jobId,
+      delay,
+      attempts: 3,
+      backoff: { type: "exponential", delay: 2000 },
+      priority: 4,
+      removeOnComplete: { age: 3600, count: 1000 },
+      removeOnFail: { age: 86_400, count: 1000 },
+    },
+  )
+}

@@ -30,6 +30,7 @@ import { useTranslations } from "next-intl"
 import { useMemo, useState } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { ContactFilterDialog } from "../contact-filter"
+import { IntelligenceFilter } from "../conversation-intelligence/components/intelligence-filter"
 import { useConfiguredInboxTypeOptions } from "../inboxes/provider/inbox-hook"
 import { useResponseSlaEnabled } from "../response-sla/provider/response-sla-hook"
 import { useTimeDisplayFormat } from "../workspaces/provider/workspace-display-settings-provider"
@@ -191,6 +192,7 @@ export function ConversationFilter({
             required
           />
 
+          <IntelligenceFilter filters={filters} onChange={onChange} />
           <AssigneeSection filters={filters} onChange={onChange} />
           {hasStore && <OrdersSection filters={filters} onChange={onChange} />}
 

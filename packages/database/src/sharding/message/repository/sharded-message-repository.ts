@@ -5,6 +5,7 @@ import {
 } from "@chatbotx.io/redis"
 import {
   and,
+  asc,
   desc,
   eq,
   gt,
@@ -485,6 +486,87 @@ export class ShardedMessageRepository implements IMessageRepository {
     } catch (error) {
       throw this.toStorageError(action, error)
     }
+  }
+
+  async findManyForIntelligence(workspaceId: string, refs: MessageRef[]) {
+    if (!refs.length) {
+      return []
+    }
+    const match = or(
+      ...refs.map((ref) =>
+        and(
+          eq(messageModel.id, ref.id),
+          matchesCreatedAt(messageModel.createdAt, ref.createdAt),
+        ),
+      ),
+    )
+    const pages = await this.onReadableShards(
+      "intelligence-sources",
+      workspaceId,
+      async (client) =>
+        await client
+          .select({
+            id: messageModel.id,
+            conversationId: messageModel.conversationId,
+            createdAt: messageModel.createdAt,
+            senderType: messageModel.senderType,
+            messageType: messageModel.messageType,
+            type: messageModel.type,
+            text: messageModel.text,
+            deletedAt: messageModel.deletedAt,
+            sendError: messageModel.sendError,
+          })
+          .from(messageModel)
+          .where(and(eq(messageModel.workspaceId, workspaceId), match)),
+    )
+    if (!pages.length) {
+      throw new MessageShardUnavailableError("No readable message shards")
+    }
+    return pages.flat()
+  }
+
+  async listIntelligenceRecovery(input: {
+    workspaceId: string
+    enabledAt: Date
+    after: { createdAt: string; id: string } | null
+    limit: number
+  }) {
+    const pages = await this.onReadableShards(
+      "intelligence-recovery",
+      input.workspaceId,
+      async (client) => {
+        const rows = await client
+          .select({
+            message: messageModel,
+            createdAtText: sql<string>`${messageModel.createdAt}::text`,
+          })
+          .from(messageModel)
+          .where(
+            and(
+              eq(messageModel.workspaceId, input.workspaceId),
+              gte(messageModel.createdAt, input.enabledAt),
+              sql`${messageModel.contentAttributes} ? '_conversationIntelligence'`,
+              input.after
+                ? sql`(${messageModel.createdAt}, ${messageModel.id}) > (${input.after.createdAt}::timestamptz, ${input.after.id}::bigint)`
+                : undefined,
+            ),
+          )
+          .orderBy(asc(messageModel.createdAt), asc(messageModel.id))
+          .limit(input.limit)
+        return rows.map(({ message, createdAtText }) => ({
+          ...message,
+          createdAtText,
+        }))
+      },
+    )
+    return pages
+      .flat()
+      .sort(
+        (a, b) =>
+          a.createdAtText.localeCompare(b.createdAtText) ||
+          (BigInt(a.id) > BigInt(b.id) ? 1 : -1),
+      )
+      .slice(0, input.limit)
   }
 
   private groupAttachmentsByMessage(

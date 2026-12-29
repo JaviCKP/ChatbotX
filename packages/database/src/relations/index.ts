@@ -60,6 +60,7 @@ import { contactSyncRelations } from "./contact-sync"
 import { contactsToTagsRelations } from "./contact-to-tag"
 import { contactToTagChannelRelations } from "./contact-to-tag-channel"
 import { conversationRelations } from "./conversation"
+import { conversationIntelligenceRelations } from "./conversation-intelligence"
 import { conversationParticipantRelations } from "./conversation-participant"
 import {
   contactConversionRelations,
@@ -73,6 +74,7 @@ import {
 import { couponRelations } from "./coupon"
 import { platformCredentialRelations } from "./credential"
 import { customFieldRelations } from "./custom-field"
+import { customerIssueRelations } from "./customer-issue"
 import { decisionRelations } from "./decision"
 import { dynamicImageRelations } from "./dynamic-image"
 import { ecommerceRelations } from "./ecommerce"
@@ -249,6 +251,8 @@ import { workspaceMemberRelations } from "./workspace-member"
 import { workspaceOccasionRelations } from "./workspace-occasion"
 
 export const relations = {
+  ...customerIssueRelations,
+  ...conversationIntelligenceRelations,
   ...integrationApiRelations,
   ...contactSyncRelations,
   ...connectionRelations,

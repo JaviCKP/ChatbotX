@@ -1,0 +1,191 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8fecc122-1279-4713-b557-8ebabe003dbf",
+  "prevIds": [
+    "de6c91e4-6d98-4901-8962-f731537d0f40"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerCommitment"
+      ],
+      "writes": [
+        "s|ck|public.CustomerCommitment.CustomerCommitment_version_positive",
+        "n|ck|public.CustomerCommitment.CustomerCommitment_version_positive",
+        "e|ck|public.CustomerCommitment.CustomerCommitment_version_positive",
+        "n|con|public.CustomerCommitment.CustomerCommitment_version_positive"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|col|public.CustomerCommitment.version"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerCommitment"
+      ],
+      "writes": [
+        "s|ck|public.CustomerCommitment.CustomerCommitment_verified_at",
+        "n|ck|public.CustomerCommitment.CustomerCommitment_verified_at",
+        "e|ck|public.CustomerCommitment.CustomerCommitment_verified_at",
+        "n|con|public.CustomerCommitment.CustomerCommitment_verified_at"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|col|public.CustomerCommitment.state",
+        "n|col|public.CustomerCommitment.verifiedAt"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssueEvent"
+      ],
+      "writes": [
+        "s|ck|public.CustomerIssueEvent.CustomerIssueEvent_source_required",
+        "n|ck|public.CustomerIssueEvent.CustomerIssueEvent_source_required",
+        "e|ck|public.CustomerIssueEvent.CustomerIssueEvent_source_required",
+        "n|con|public.CustomerIssueEvent.CustomerIssueEvent_source_required"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueEvent",
+        "n|sch|public",
+        "n|col|public.CustomerIssueEvent.issueId",
+        "n|col|public.CustomerIssueEvent.type",
+        "n|col|public.CustomerIssueEvent.commitmentId"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssue"
+      ],
+      "writes": [
+        "s|ck|public.CustomerIssue.CustomerIssue_version_positive",
+        "n|ck|public.CustomerIssue.CustomerIssue_version_positive",
+        "e|ck|public.CustomerIssue.CustomerIssue_version_positive",
+        "n|con|public.CustomerIssue.CustomerIssue_version_positive"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssue",
+        "n|sch|public",
+        "n|col|public.CustomerIssue.version"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssue"
+      ],
+      "writes": [
+        "s|ck|public.CustomerIssue.CustomerIssue_not_self_alias",
+        "n|ck|public.CustomerIssue.CustomerIssue_not_self_alias",
+        "e|ck|public.CustomerIssue.CustomerIssue_not_self_alias",
+        "n|con|public.CustomerIssue.CustomerIssue_not_self_alias"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssue",
+        "n|sch|public",
+        "n|col|public.CustomerIssue.canonicalId",
+        "n|col|public.CustomerIssue.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIssueOccurrence"
+      ],
+      "writes": [
+        "s|ck|public.CustomerIssueOccurrence.CustomerIssueOccurrence_version_positive",
+        "n|ck|public.CustomerIssueOccurrence.CustomerIssueOccurrence_version_positive",
+        "e|ck|public.CustomerIssueOccurrence.CustomerIssueOccurrence_version_positive",
+        "n|con|public.CustomerIssueOccurrence.CustomerIssueOccurrence_version_positive"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIssueOccurrence",
+        "n|sch|public",
+        "n|col|public.CustomerIssueOccurrence.reviewVersion"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "CustomerCommitment_version_positive",
+        "value": "\"version\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCommitment",
+        "name": "CustomerCommitment_verified_at",
+        "value": "(\"state\" = 'VERIFIED') = (\"verifiedAt\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueEvent",
+        "name": "CustomerIssueEvent_source_required",
+        "value": "\"issueId\" IS NOT NULL OR (\"type\" = 'VERIFY' AND \"commitmentId\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "CustomerIssue_version_positive",
+        "value": "\"version\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssue",
+        "name": "CustomerIssue_not_self_alias",
+        "value": "\"canonicalId\" IS NULL OR \"canonicalId\" <> \"id\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIssueOccurrence",
+        "name": "CustomerIssueOccurrence_version_positive",
+        "value": "\"reviewVersion\" > 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

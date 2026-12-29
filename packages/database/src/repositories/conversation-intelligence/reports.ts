@@ -1,0 +1,261 @@
+import { and, db, eq, inArray, or, type SQL, sql } from "../../client"
+import {
+  conversationAnalysisModel as analysis,
+  customerCommitmentModel as commitment,
+  conversationModel as conversation,
+  conversationEpisodeModel as episode,
+  customerIssueEventModel as event,
+  inboxModel as inbox,
+  customerIssueModel as issue,
+  customerIssueOccurrenceModel as occurrence,
+} from "../../schema"
+
+type ReportWindow = {
+  workspaceId: string
+  previousFrom: Date
+  to: Date
+  scope?: SQL
+  inboxIds?: string[]
+  channels?: string[]
+}
+
+function visibleEpisodes(input: ReportWindow) {
+  return db
+    .select({ id: episode.id })
+    .from(episode)
+    .innerJoin(
+      conversation,
+      and(
+        eq(conversation.id, episode.conversationId),
+        eq(conversation.workspaceId, input.workspaceId),
+      ),
+    )
+    .innerJoin(
+      inbox,
+      and(
+        eq(inbox.id, episode.inboxId),
+        eq(inbox.workspaceId, input.workspaceId),
+      ),
+    )
+    .where(
+      and(
+        eq(episode.workspaceId, input.workspaceId),
+        input.scope,
+        input.inboxIds?.length
+          ? inArray(episode.inboxId, input.inboxIds)
+          : undefined,
+        input.channels?.length
+          ? inArray(inbox.channel, input.channels)
+          : undefined,
+      ),
+    )
+}
+
+const limit = 10_001
+/** Restrict the reporting cohorts before applying the service's overflow sentinel. */
+export const intelligenceReportRepository = {
+  visibleEpisodes,
+  async load(input: ReportWindow) {
+    const { workspaceId, previousFrom, to } = input
+    const visible = visibleEpisodes(input)
+    const period = (field: SQL) =>
+      sql`${field} >= ${previousFrom} AND ${field} < ${to}`
+    const eventPeriod = period(sql`${event.createdAt}`)
+    const relevantCommitment = or(
+      eq(commitment.state, "PENDING"),
+      period(sql`${commitment.createdAt}`),
+      period(sql`${commitment.verifiedAt}`),
+    )
+    // An issue is indivisible: do not expose it through just one accessible occurrence.
+    const accessible = sql`NOT EXISTS (SELECT 1 FROM ${occurrence} o WHERE o."workspaceId"=${workspaceId} AND o."issueId"=${issue.id} AND o."episodeId" NOT IN (${visible}))
+      AND NOT EXISTS (SELECT 1 FROM ${commitment} c WHERE c."workspaceId"=${workspaceId} AND c."issueId"=${issue.id} AND c."episodeId" NOT IN (${visible}))`
+    const eventIssues = db
+      .select({ id: event.issueId })
+      .from(event)
+      .where(and(eq(event.workspaceId, workspaceId), eventPeriod))
+    const historicalIssues = db
+      .select({ id: issue.canonicalId })
+      .from(issue)
+      .where(
+        and(
+          eq(issue.workspaceId, workspaceId),
+          sql`${issue.canonicalId} IS NOT NULL`,
+          or(
+            period(sql`${issue.firstReportedAt}`),
+            period(sql`${issue.firstResolvedAt}`),
+            inArray(issue.id, eventIssues),
+          ),
+        ),
+      )
+    const scopedIssues = db
+      .select({ id: issue.id })
+      .from(issue)
+      .innerJoin(inbox, eq(inbox.id, issue.inboxId))
+      .where(
+        and(
+          eq(issue.workspaceId, workspaceId),
+          eq(inbox.workspaceId, workspaceId),
+          input.inboxIds?.length
+            ? inArray(issue.inboxId, input.inboxIds)
+            : undefined,
+          input.channels?.length
+            ? inArray(inbox.channel, input.channels)
+            : undefined,
+          accessible,
+          or(
+            and(eq(issue.state, "OPEN"), sql`${issue.outcome} <> 'RESOLVED'`),
+            period(sql`${issue.firstReportedAt}`),
+            period(sql`${issue.firstResolvedAt}`),
+            inArray(issue.id, eventIssues),
+            inArray(issue.id, historicalIssues),
+            inArray(
+              issue.id,
+              db
+                .select({ id: commitment.issueId })
+                .from(commitment)
+                .where(
+                  and(
+                    eq(commitment.workspaceId, workspaceId),
+                    relevantCommitment,
+                  ),
+                ),
+            ),
+          ),
+        ),
+      )
+    const issues = await db
+      .select()
+      .from(issue)
+      .where(inArray(issue.id, scopedIssues))
+      .limit(limit)
+    const ids = issues.map((item) => item.id)
+    const [occurrences, commitments] = await Promise.all([
+      db
+        .select()
+        .from(occurrence)
+        .where(
+          and(
+            eq(occurrence.workspaceId, workspaceId),
+            inArray(occurrence.issueId, ids),
+          ),
+        )
+        .limit(limit),
+      db
+        .select()
+        .from(commitment)
+        .where(
+          and(
+            eq(commitment.workspaceId, workspaceId),
+            inArray(commitment.episodeId, visible),
+            or(
+              inArray(commitment.issueId, ids),
+              and(sql`${commitment.issueId} IS NULL`, relevantCommitment),
+            ),
+          ),
+        )
+        .limit(limit),
+    ])
+    const aliasIds = issues
+      .filter((item) => item.canonicalId)
+      .map((item) => item.id)
+    const events = await db
+      .select()
+      .from(event)
+      .where(
+        and(
+          eq(event.workspaceId, workspaceId),
+          or(
+            and(eventPeriod, inArray(event.issueId, ids)),
+            // A later merge changed the live canonicalId, but not these issues' identity at period end.
+            aliasIds.length
+              ? and(
+                  eq(event.type, "MERGE"),
+                  sql`${event.createdAt} >= ${to}`,
+                  inArray(sql<string>`${event.payload}->>'sourceId'`, aliasIds),
+                )
+              : undefined,
+            and(
+              eq(event.type, "VERIFY"),
+              inArray(
+                event.commitmentId,
+                commitments
+                  .filter((item) => item.state === "VERIFIED")
+                  .map((item) => item.id),
+              ),
+            ),
+          ),
+        ),
+      )
+      .limit(limit)
+    const linked = new Set(
+      [...occurrences, ...commitments].map((item) => item.analysisId),
+    )
+    for (const row of events) {
+      if (row.type !== "VERIFY") {
+        continue
+      }
+      const request = row.payload.request
+      if (request && typeof request === "object" && "evidence" in request) {
+        const evidence = request.evidence
+        if (
+          evidence &&
+          typeof evidence === "object" &&
+          "analysisId" in evidence &&
+          typeof evidence.analysisId === "string"
+        ) {
+          linked.add(evidence.analysisId)
+        }
+      }
+    }
+    // Only pre-window findings in conversations with findings in the window can affect first-seen.
+    const findingChats = db
+      .select({ id: episode.conversationId })
+      .from(analysis)
+      .innerJoin(episode, eq(episode.id, analysis.episodeId))
+      .where(
+        and(
+          eq(analysis.workspaceId, workspaceId),
+          inArray(episode.id, visible),
+          period(sql`${analysis.analyzedAt}`),
+          sql`jsonb_array_length(${analysis.details}->'findings')>0`,
+        ),
+      )
+    const rows = await db
+      .select({ analysis })
+      .from(analysis)
+      .innerJoin(episode, eq(episode.id, analysis.episodeId))
+      .where(
+        and(
+          eq(analysis.workspaceId, workspaceId),
+          inArray(analysis.episodeId, visible),
+          or(
+            period(sql`${analysis.analyzedAt}`),
+            inArray(analysis.id, [...linked]),
+            and(
+              sql`${analysis.analyzedAt}<${previousFrom}`,
+              sql`jsonb_array_length(${analysis.details}->'findings')>0`,
+              inArray(episode.conversationId, findingChats),
+            ),
+          ),
+        ),
+      )
+      .limit(limit)
+    const analyses = rows.map((row) => row.analysis)
+    const episodes = await db
+      .select()
+      .from(episode)
+      .where(
+        and(
+          inArray(episode.id, visible),
+          or(
+            period(sql`${episode.startedAt}`),
+            inArray(episode.id, [
+              ...new Set(analyses.map((item) => item.episodeId)),
+            ]),
+          ),
+        ),
+      )
+      .limit(limit)
+    return { issues, occurrences, events, commitments, analyses, episodes }
+  },
+}

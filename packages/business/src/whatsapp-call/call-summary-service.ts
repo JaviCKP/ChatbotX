@@ -19,6 +19,7 @@ import { conversationService } from "../conversation/service"
 import { notFoundException, summaryAlreadyGeneratingException } from "../errors"
 import { logger } from "../logger"
 import { publishWorkspaceRealtimeEvent } from "../platform/realtime-broadcast"
+import { hashSourceText } from "../translation/source-hash"
 import { userService } from "../user/service"
 import { workspaceService } from "../workspace/service"
 
@@ -195,7 +196,14 @@ class WhatsappCallSummaryService {
     | undefined
   > {
     const call = await whatsappCallTranscriptService.loadCallForWorkspace(props)
-    if (!call.aiSummary) {
+    if (
+      !call.aiSummary ||
+      (call.aiSummaryGeneration?.completedVersion &&
+        call.aiSummaryGeneration.sourceHash !==
+          (await hashSourceText(
+            call.transcript || flattenSegments(call.transcriptSegments ?? []),
+          )))
+    ) {
       return
     }
     return {
@@ -253,6 +261,19 @@ class WhatsappCallSummaryService {
         throw summaryAlreadyGeneratingException()
       }
       throw error
+    }
+  }
+
+  async notifySummary(input: { workspaceId: string; callId: string }) {
+    try {
+      const call =
+        await whatsappCallTranscriptService.loadCallForWorkspace(input)
+      await this.enrichCallActivityMessage(call)
+    } catch (error) {
+      logger.warn(
+        { err: error, callId: input.callId },
+        "Unable to notify saved call summary",
+      )
     }
   }
 

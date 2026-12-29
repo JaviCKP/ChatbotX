@@ -707,6 +707,23 @@ export interface IMessageRepository {
   findManyBySourceIds(
     params: FindManyBySourceIdsParams,
   ): Promise<StoredMessageSourceRow[]>
+  findManyForIntelligence(
+    workspaceId: string,
+    refs: MessageRef[],
+  ): Promise<
+    Pick<
+      MessageModel,
+      | "id"
+      | "conversationId"
+      | "createdAt"
+      | "senderType"
+      | "messageType"
+      | "type"
+      | "text"
+      | "deletedAt"
+      | "sendError"
+    >[]
+  >
 
   /**
    * Reads messages by `{ id, createdAt }` (the shard key) for translation.
@@ -802,6 +819,13 @@ export interface IMessageRepository {
   listIncomingTextsByContactInbox(
     params: ListIncomingTextsByContactInboxParams,
   ): Promise<string[]>
+
+  listIntelligenceRecovery(input: {
+    workspaceId: string
+    enabledAt: Date
+    after: { createdAt: string; id: string } | null
+    limit: number
+  }): Promise<(MessageModel & { createdAtText: string })[]>
 
   /**
    * Marks a comment as counted in its post's comment count (a channel whose

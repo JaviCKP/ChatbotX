@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7f501347-b220-4d05-a64c-05c935a34991",
+  "prevIds": [
+    "f86212ec-96f8-4b3f-9d78-45f374745b05"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "WhatsappCall",
+        "aiSummaryGeneration"
+      ],
+      "writes": [
+        "s|col|public.WhatsappCall.aiSummaryGeneration",
+        "n|col|public.WhatsappCall.aiSummaryGeneration",
+        "e|col|public.WhatsappCall.aiSummaryGeneration"
+      ],
+      "reads": [
+        "n|tbl|public.WhatsappCall",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "WhatsappCall",
+        "name": "aiSummaryGeneration",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

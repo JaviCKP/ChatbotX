@@ -59,6 +59,15 @@ export const registerSchedules = async () => {
   }
 
   await scheduleQueue.upsertJobScheduler(
+    ScheduleJobData.reconcileConversationIntelligence,
+    { pattern: "22 */5 * * * *" },
+    {
+      name: ScheduleJobData.reconcileConversationIntelligence,
+      data: { type: ScheduleJobData.reconcileConversationIntelligence },
+      opts: { removeOnComplete: true, removeOnFail: true },
+    },
+  )
+  await scheduleQueue.upsertJobScheduler(
     ScheduleJobData.repairPendingAdClicks,
     {
       pattern: everyMinuteAtOffset(ScheduleJobData.repairPendingAdClicks),

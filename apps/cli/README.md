@@ -427,6 +427,48 @@ chatbotx contacts coupons list <identifier>          # List coupons issued to co
 
 ---
 
+### `conversation-intelligence`
+
+Settings are workspace-wide; changing them requires `settings` scope and a full token. Enabling starts at the server activation boundary and never backfills old messages.
+
+```bash
+chatbotx conversation-intelligence settings
+chatbotx conversation-intelligence models
+chatbotx conversation-intelligence settings-update --body '{"expectedVersion":0,"enabled":false,"idleSeconds":600,"intents":[],"orderedModels":[],"reasoning":"low"}'
+chatbotx conversation-intelligence disable --body '{"expectedVersion":1}'
+```
+
+Conversation operations require `inbox` scope. Read the current analysis/preview first; pass its episode and revisions when confirming a paid analysis request. Repeated requests share the automatic worker's lease and three-attempt budget. Evidence is returned only while the original message remains accessible and unchanged.
+
+```bash
+chatbotx conversations intelligence list --id <conversation-id>
+chatbotx conversations analyze add --id <conversation-id> --body '{"episodeId":"<episode-id>","expectedSourceRevision":1,"expectedSettingsVersion":1}'
+chatbotx conversations evidence get --id <conversation-id> --reference-id m1 --analysis-id <analysis-id>
+```
+
+History, issue operations and reports share the UI business services. The issue/report capability is enabled with `CONVERSATION_INTELLIGENCE_ISSUES=true` **after** the reviewed migrations. Issue commands require the current version, an audit reason and a fresh `operationId` UUID; retry only the identical payload with that UUID. Verification requires source evidence. Reports need `analytics` scope and return 26 metrics with workspace timezone and previous-period comparison.
+
+```bash
+chatbotx conversation-intelligence capabilities
+chatbotx conversations history list --id <conversation-id>
+chatbotx conversations versions list --id <conversation-id> --episode-id <episode-id>
+chatbotx conversations analysis list --id <conversation-id> --analysis-id <analysis-id>
+chatbotx conversations issues list --id <conversation-id>
+chatbotx conversations issue get --id <conversation-id> --issue-id <issue-id>
+chatbotx conversations events list --id <conversation-id> --issue-id <issue-id>
+chatbotx conversations command add --id <conversation-id> --body '<issue-command-json>'
+chatbotx conversation-intelligence reports --from 2026-12-01T00:00:00Z --to 2026-12-08T00:00:00Z
+chatbotx conversation-intelligence reports-export --from 2026-12-01T00:00:00Z --to 2026-12-08T00:00:00Z
+```
+
+Use `sort=priority` on every issue page for urgent issues first. Current issues are open and unresolved. Resolved outcomes take precedence over manual state. Reports include `changePercent` (null for a zero or unknown baseline or current snapshot). B4 includes contact and conversation IDs, finding code and title when available. CSV appends previous, changePercent and these four finding columns. Analysis details support MIXED sentiment, improvements and structured evaluation results (PASS, FAIL, INSUFFICIENT_EVIDENCE). Historical results can omit the new fields.
+
+Issue lists default to `section=all`. Page independently using `section=issues` with `before=nextCursor` and `section=commitments` with `commitmentsBefore=nextCommitmentsCursor` (500 standalone commitments per page). Continue until each cursor is null, including on empty pages. The optional Inbox field `intelligence.stale` flags a previously valid analysis after new messages or settings changes. Outcome and priority filters use that last valid result.
+
+`conversations.list` additionally accepts `intelligenceOutcomes`, `intelligencePriorities`, and `needsAttention`; all groups combine with existing Inbox permissions and filters. `before` is the nextCursor from history/versions/issues/events. CSV export returns filename, contentType and content; current-state cards have no historical comparison. Reports reject datasets over 10,000 rows rather than return truncated totals.
+
+Call summaries can opt into this model/reasoning policy with `useWorkspaceSettings: true` on `whatsappCalls.generateSummary`; omit `provider` in that mode. Existing provider-based calls retain their behavior.
+
 ### `conversations`
 
 ```bash

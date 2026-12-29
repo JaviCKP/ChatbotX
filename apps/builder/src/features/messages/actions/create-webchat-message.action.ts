@@ -8,6 +8,7 @@ import {
   adsAttributionHints,
   contactInboxService,
   contactService,
+  conversationIntelligenceService,
   conversationService,
   integrationWebchatService,
   isWorkspaceScheduledForDeletion,
@@ -25,6 +26,7 @@ import { getPublicFileUrl } from "@chatbotx.io/business/utils"
 import {
   type ConversationAttributes,
   channelTypes,
+  publicMessageAttributes,
 } from "@chatbotx.io/database/partials"
 import type { IntegrationWebchatModel } from "@chatbotx.io/database/types"
 import { emit } from "@chatbotx.io/event-bus"
@@ -37,6 +39,7 @@ import {
 } from "@chatbotx.io/flow-config"
 import {
   buildResolveStepInputJob,
+  enqueueConversationIntelligence,
   IntegrationJobAction,
   integrationQueue,
 } from "@chatbotx.io/worker-config"
@@ -46,6 +49,7 @@ import { isAllowedGuestOrigin } from "@/features/integration-webchat/lib/authori
 import { verifyWebchatAccessToken } from "@/features/integration-webchat/lib/webchat-access-token"
 import { shouldRunWebchatChallenge } from "@/features/messages/lib/should-run-webchat-challenge"
 import { getDomainFromHeader } from "@/lib/domain"
+import { logger } from "@/lib/log"
 import {
   checkGuestRateLimit,
   getGuestClientIp,
@@ -258,6 +262,13 @@ export async function handleCreateWebchatMessage({
       contentType: "text" as const,
       contactInboxId: contactInbox.id,
       createdAt: now,
+      contentAttributes: {
+        _conversationIntelligence: {
+          acceptedAt: now.toISOString(),
+          sourceSentAt: now.toISOString(),
+          origin: "live",
+        },
+      },
     }
 
     const attachmentInputs = uploadedFiles.map((file) => ({
@@ -358,6 +369,18 @@ export async function handleCreateWebchatMessage({
           ? { title: parsedInput.text }
           : undefined,
     })
+
+    try {
+      const job = await conversationIntelligenceService.accept(message)
+      if (job) {
+        await enqueueConversationIntelligence(job)
+      }
+    } catch (err) {
+      logger.warn(
+        { err, messageId: message.id },
+        "Conversation intelligence acceptance needs recovery",
+      )
+    }
 
     await enqueuePostbackFlow()
 
@@ -471,7 +494,10 @@ export async function handleCreateWebchatMessage({
       })
     }
 
-    return newMessage
+    return {
+      ...newMessage,
+      contentAttributes: publicMessageAttributes(newMessage.contentAttributes),
+    }
   }
 
   await enqueuePostbackFlow()

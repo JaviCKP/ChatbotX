@@ -2,6 +2,19 @@ import { conversationModel } from "@chatbotx.io/database/schema"
 import { PgDialect } from "drizzle-orm/pg-core"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
+const snapshots = vi.hoisted(() => ({
+  candidates: vi.fn(),
+  readSources: vi.fn(),
+  sourceBatch: vi.fn(),
+  getSettings: vi.fn(),
+  enabled: vi.fn(),
+}))
+vi.mock("../src/conversation-intelligence/service", () => ({
+  conversationIntelligenceService: snapshots,
+}))
+vi.mock("../src/conversation-intelligence/capabilities", () => ({
+  intelligenceIssuesEnabled: snapshots.enabled,
+}))
 const {
   channelPostFindByIds,
   findManyQuery,
@@ -24,6 +37,7 @@ vi.mock("@chatbotx.io/database/repositories", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@chatbotx.io/database/repositories")
   >()),
+  intelligenceSnapshotRepository: snapshots,
   channelPostRepository: { findByIds: channelPostFindByIds },
 }))
 vi.mock("../src/conversation/service", () => ({
@@ -364,4 +378,46 @@ describe("listInboxPage date range", () => {
 
     expect(rawClauses(whereOf())).toHaveLength(1) // only the implied `comment` kind
   })
+})
+
+test("snapshot predicates include inbox filters before 5001 and stale uses both revisions", async () => {
+  const snapshot = {
+    episode: { conversationId: "30", sourceRevision: 2 },
+    analysis: {
+      sources: [],
+      output: { priority: "HIGH", outcome: "RESOLVED" },
+      sourceRevision: 1,
+      settingsVersion: 1,
+    },
+  }
+  snapshots.candidates.mockResolvedValueOnce(new Array(5001).fill(snapshot))
+  const filters = { needsAttention: true }
+  await expect(listInboxPage({ ...input, filters })).rejects.toThrow()
+  expect(snapshots.readSources).not.toHaveBeenCalled()
+  snapshots.candidates
+    .mockResolvedValueOnce(new Array(5000).fill(snapshot))
+    .mockResolvedValue([snapshot])
+  snapshots.readSources.mockResolvedValue([])
+  snapshots.enabled.mockReturnValue(true)
+  snapshots.getSettings.mockResolvedValue({ version: 1 })
+  findManyQuery.mockResolvedValue([row("30", null)])
+  const page = await listInboxPage({ ...input, filters })
+  expect(snapshots.candidates.mock.calls[1]?.[2].scope).toMatchObject({
+    workspaceId: input.workspaceId,
+  })
+  expect(page.rows[0]?.intelligence?.stale).toBe(true)
+  snapshot.analysis.sourceRevision = 2
+  expect(
+    (await listInboxPage({ ...input, filters: {} })).rows[0]?.intelligence
+      ?.stale,
+  ).toBe(false)
+  snapshots.getSettings.mockResolvedValue({ version: 2 })
+  expect(
+    (await listInboxPage({ ...input, filters: {} })).rows[0]?.intelligence
+      ?.stale,
+  ).toBe(true)
+  snapshots.readSources.mockResolvedValue(null)
+  expect(
+    (await listInboxPage({ ...input, filters: {} })).rows[0]?.intelligence,
+  ).toBeNull()
 })

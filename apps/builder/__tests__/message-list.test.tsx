@@ -17,7 +17,16 @@ const { virtuosoPropsRef } = vi.hoisted(() => ({
 const loadInitialMessagesMock = vi.fn()
 const loadMoreMessagesMock = vi.fn()
 
+const target = {
+  workspaceId: "workspace-1",
+  conversationId: "conversation-1",
+  messageId: "m1",
+  nonce: 4,
+}
 const chatStoreState = {
+  evidenceTarget: null as typeof target | null,
+  messagesConversationId: "conversation-1",
+  finishEvidence: vi.fn(() => true),
   activeConversationId: "conversation-1" as string | null,
   conversations: [
     {
@@ -160,6 +169,8 @@ describe("MessageList", () => {
     container = document.createElement("div")
     document.body.append(container)
     root = createRoot(container)
+    chatStoreState.evidenceTarget = null
+    chatStoreState.finishEvidence.mockClear()
     chatStoreState.activeConversationId = "conversation-1"
     chatStoreState.hasNextMessagePage = false
     chatStoreState.isLoadMoreMessage = false
@@ -184,6 +195,26 @@ describe("MessageList", () => {
     })
   }
 
+  test("stops looking for evidence after twenty older pages", () => {
+    chatStoreState.evidenceTarget = target
+    chatStoreState.hasNextMessagePage = true
+    loadMoreMessagesMock.mockResolvedValue(undefined)
+    for (let i = 0; i <= 20; i++) {
+      chatStoreState.messages = [{ id: `other-${i}`, messageType: "incoming" }]
+      render()
+    }
+    expect(loadMoreMessagesMock).toHaveBeenCalledTimes(20)
+    expect(chatStoreState.finishEvidence).toHaveBeenCalledWith(target.nonce)
+  })
+  test("ends evidence navigation on exhaustion and ignores other conversations", () => {
+    chatStoreState.evidenceTarget = { ...target, conversationId: "foreign" }
+    render()
+    expect(chatStoreState.finishEvidence).not.toHaveBeenCalled()
+    chatStoreState.evidenceTarget = target
+    render()
+    expect(chatStoreState.finishEvidence).toHaveBeenCalledWith(4)
+    expect(loadMoreMessagesMock).not.toHaveBeenCalled()
+  })
   test("uses the initial loader for a seeded active conversation", async () => {
     render()
 

@@ -12,6 +12,9 @@ import type {
 export const FULL_WORKSPACE_MEMBER_PERMISSIONS: WorkspaceMemberPermissions =
   Object.freeze({
     superAdmin: true,
+    editConversationIntelligence: true,
+    verifyConversationCommitments: true,
+    viewConversationEvaluations: true,
     analytics: true,
     flows: true,
     contacts: true,

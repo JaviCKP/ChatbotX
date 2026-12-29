@@ -1,4 +1,4 @@
-import { inboxService } from "@chatbotx.io/business"
+import { inboxService, intelligenceIssuesEnabled } from "@chatbotx.io/business"
 import { getIdFromParams } from "@chatbotx.io/utils"
 import { notFound } from "next/navigation"
 import type { ReactNode } from "react"
@@ -65,7 +65,10 @@ export default async function DashboardLayout({
         reason={blockReason}
         workspaceId={workspaceId}
       />
-      <AnalyticsChannelFilter options={filterInboxes} />
+      <AnalyticsChannelFilter
+        intelligenceEnabled={intelligenceIssuesEnabled()}
+        options={filterInboxes}
+      />
       {children}
     </div>
   )
