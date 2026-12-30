@@ -19625,6 +19625,7 @@
     "openSource": "Mở hội thoại nguồn",
     "sourceLimit": "Không tìm thấy tin trong 20 trang",
     "invalidRange": "Chọn khoảng ngày hợp lệ, tối đa 90 ngày.",
+    "tooManyOccurrences": "Đã đạt giới hạn số lần ghi nhận vấn đề hoặc số cam kết.",
     "reportLimit": "Quá nhiều kết quả. Hãy thu hẹp bộ lọc.",
     "exportFailed": "Không xuất được CSV",
     "allCards": "Tất cả thẻ",

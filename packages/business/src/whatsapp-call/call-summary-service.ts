@@ -59,8 +59,16 @@ export type CallTranscriptResult = {
   language?: string
 }
 
-const flattenSegments = (segments: WhatsappCallTranscriptSegments): string =>
-  segments.map((segment) => segment.text).join(" ")
+export function callTranscriptText(call: {
+  transcript: string | null
+  transcriptSegments: WhatsappCallTranscriptSegments | null
+}) {
+  return (
+    call.transcript ||
+    call.transcriptSegments?.map((segment) => segment.text).join(" ") ||
+    ""
+  )
+}
 
 class WhatsappCallTranscriptService {
   /** Workspace-scoped: throws rather than silently returning another workspace's call. */
@@ -117,12 +125,7 @@ class WhatsappCallTranscriptService {
     workspaceId: string
   }): Promise<string> {
     const call = await this.loadCallForWorkspace(props)
-    if (call.transcript) {
-      return call.transcript
-    }
-    return call.transcriptSegments
-      ? flattenSegments(call.transcriptSegments)
-      : ""
+    return callTranscriptText(call)
   }
 
   /**
@@ -200,9 +203,7 @@ class WhatsappCallSummaryService {
       !call.aiSummary ||
       (call.aiSummaryGeneration?.completedVersion &&
         call.aiSummaryGeneration.sourceHash !==
-          (await hashSourceText(
-            call.transcript || flattenSegments(call.transcriptSegments ?? []),
-          )))
+          (await hashSourceText(callTranscriptText(call))))
     ) {
       return
     }

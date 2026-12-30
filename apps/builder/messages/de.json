@@ -19625,6 +19625,7 @@
     "openSource": "Quellgespräch öffnen",
     "sourceLimit": "Nachricht auf 20 Seiten nicht gefunden",
     "invalidRange": "Gültigen Zeitraum bis zu 90 Tagen wählen.",
+    "tooManyOccurrences": "Das Limit für Vorkommnisse oder Zusagen ist erreicht.",
     "reportLimit": "Zu viele Ergebnisse. Filter eingrenzen.",
     "exportFailed": "CSV-Export fehlgeschlagen",
     "allCards": "Alle Karten",

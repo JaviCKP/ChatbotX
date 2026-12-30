@@ -8,13 +8,7 @@ import {
 import { notFoundException, summaryAlreadyGeneratingException } from "../errors"
 import { hashSourceText } from "../translation/source-hash"
 
-const textOf = (call: {
-  transcript: string | null
-  transcriptSegments: { text: string }[] | null
-}) =>
-  call.transcript ||
-  call.transcriptSegments?.map((part) => part.text).join(" ") ||
-  ""
+import { callTranscriptText } from "./call-summary-service"
 export const callIntelligenceService = {
   async claim(workspaceId: string, callId: string) {
     await conversationIntelligenceService.assertWritable(workspaceId)
@@ -31,7 +25,7 @@ export const callIntelligenceService = {
       ) {
         throw intelligenceException("sourceUnavailable", 409)
       }
-      const text = textOf(call)
+      const text = callTranscriptText(call)
       if (!text.trim()) {
         throw intelligenceException("empty")
       }
@@ -111,7 +105,7 @@ export const callIntelligenceService = {
           tx,
         )) &&
         setting?.version === state.settingsVersion &&
-        (await hashSourceText(textOf(call))) === state.sourceHash &&
+        (await hashSourceText(callTranscriptText(call))) === state.sourceHash &&
         !!state.leaseUntil &&
         new Date(state.leaseUntil) > new Date()
       await repository.updateCall(

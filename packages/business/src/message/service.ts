@@ -215,7 +215,10 @@ class MessageService extends BaseService {
     return await repo.findById(params)
   }
 
-  async stampIntelligenceAcceptance(message: MessageModel, acceptedAt: Date) {
+  async stampIntelligenceAcceptance(
+    message: Pick<MessageModel, "workspaceId" | "createdAt" | "id">,
+    acceptedAt: Date,
+  ) {
     const repo = await createMessageRepository()
     await repo.claimContentAttributes({
       messageId: message.id,

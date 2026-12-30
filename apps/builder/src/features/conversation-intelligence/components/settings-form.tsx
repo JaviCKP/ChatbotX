@@ -113,7 +113,7 @@ function IntelligenceSettingsForm({
   const [version, setVersion] = useState(settings.version)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const invalidate = useInvalidateIntelligence()
+  const invalidate = useInvalidateIntelligence(workspaceId)
   const reset = () => {
     form.reset(defaults())
     setModels(settings.orderedModels)

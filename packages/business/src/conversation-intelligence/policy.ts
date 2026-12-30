@@ -6,7 +6,7 @@ import type { MessageModel } from "@chatbotx.io/database/types"
 import { hashSourceText } from "../translation/source-hash"
 
 export const CI_MAX_MESSAGES = 100
-export const CI_MAX_CHARACTERS = 48_000
+const CI_MAX_CHARACTERS = 48_000
 export const CI_MAX_ATTEMPTS = 3
 export const CI_EPISODE_GAP_MS = 86_400_000
 export const CI_LEASE_MS = 150_000

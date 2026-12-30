@@ -391,14 +391,16 @@ export const recordOutgoingWebhookEvent = async (
   )
   if (kind.event === "sent") {
     try {
-      const stored = await messageService.findById({
-        workspaceId: conversation.workspaceId,
-        id: message.id,
-        // BullMQ serializes the queued message's Date as an ISO string.
-        createdAt: new Date(message.createdAt),
-      })
+      const stored = await messageService.stampIntelligenceAcceptance(
+        {
+          workspaceId: conversation.workspaceId,
+          id: message.id,
+          createdAt: new Date(message.createdAt),
+        },
+        occurredAt ?? new Date(),
+      )
       if (stored) {
-        await acceptIntelligenceMessage(stored, true)
+        await acceptIntelligenceMessage(stored)
       }
     } catch (err) {
       logger.warn(

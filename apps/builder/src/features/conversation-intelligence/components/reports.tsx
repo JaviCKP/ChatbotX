@@ -460,8 +460,23 @@ function ReportCard({
           t("hours"),
         )
   const current = card.basis === "current"
+  const findings = card.id === "B4"
+  const [sort, setSort] = useState<{
+    column: "contactId" | "findingTitle" | "label" | "series"
+    ascending: boolean
+  } | null>(null)
+  const ordered = findings && sort ? [...card.rows] : card.rows
+  if (findings && sort) {
+    const collator = new Intl.Collator(locale, { numeric: true })
+    ordered.sort(
+      (a, b) =>
+        collator.compare(a[sort.column] ?? "", b[sort.column] ?? "") *
+        (sort.ascending ? 1 : -1),
+    )
+  }
+  const [visible, setVisible] = useState(25)
   const keys = new Map<string, number>()
-  const rows = card.rows.map((row) => {
+  const rows = (findings ? ordered.slice(0, visible) : ordered).map((row) => {
     const key = JSON.stringify([row.label, row.series])
     const occurrence = (keys.get(key) ?? 0) + 1
     keys.set(key, occurrence)
@@ -473,7 +488,6 @@ function ReportCard({
       series: row.series ? reportLabel(t, card.id, row.series) : null,
     }
   })
-  const findings = card.id === "B4"
   const series = card.basis === "series"
   if (series) {
     rows.sort((a, b) => a.label.localeCompare(b.label))
@@ -481,19 +495,6 @@ function ReportCard({
   const chart = rows.length > 0 && !findings
   const groups = Map.groupBy(rows, (row) => row.label)
   const change = card.changePercent
-  const [sort, setSort] = useState<{
-    column: "contactId" | "findingTitle" | "label" | "series"
-    ascending: boolean
-  } | null>(null)
-  if (findings && sort) {
-    const collator = new Intl.Collator(locale, { numeric: true })
-    rows.sort(
-      (a, b) =>
-        collator.compare(a[sort.column] ?? "", b[sort.column] ?? "") *
-        (sort.ascending ? 1 : -1),
-    )
-  }
-  const [visible, setVisible] = useState(25)
   const direction = sort?.ascending ? "ascending" : "descending"
   const comparison =
     change == null ? (
@@ -671,7 +672,7 @@ function ReportCard({
               ))}
             </TableBody>
           </Table>
-          {visible < rows.length && (
+          {visible < card.rows.length && (
             <Button onClick={() => setVisible(visible + 25)} variant="outline">
               {t("loadMore")}
             </Button>

@@ -76,7 +76,7 @@ export const WhatsappCallAiSummaryDialog = ({
   onGenerated,
 }: WhatsappCallAiSummaryDialogProps) => {
   const ci = useTranslations("conversationIntelligence")
-  const [shared, setShared] = useState(true)
+  const [shared, setShared] = useState(false)
   const platformText = useTranslations("aiPlatform")
   const t = useTranslations("whatsapp.calls.summaryDialog")
   const workspaceId = useWorkspaceId()
@@ -111,7 +111,9 @@ export const WhatsappCallAiSummaryDialog = ({
     {
       onSuccess: ({ data }) => {
         if (data?.aiSummary) {
-          writeLastProvider(workspaceId, selectedProvider ?? "")
+          if (!shared && selectedProvider) {
+            writeLastProvider(workspaceId, selectedProvider)
+          }
           onGenerated(data.aiSummary)
           onOpenChange(false)
         }

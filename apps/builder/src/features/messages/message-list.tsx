@@ -430,7 +430,7 @@ export function MessageList() {
       }
       if (finishEvidence(nonce)) {
         virtuosoRef.current.scrollToIndex({
-          index: firstItemIndex + index,
+          index,
           align: "center",
           behavior: "smooth",
         })
@@ -458,7 +458,6 @@ export function MessageList() {
     activeConversationId,
     evidenceTarget,
     finishEvidence,
-    firstItemIndex,
     hasNextMessagePage,
     isLoadMoreMessage,
     loadMoreMessages,

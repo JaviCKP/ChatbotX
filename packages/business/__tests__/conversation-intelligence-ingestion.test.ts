@@ -13,19 +13,23 @@ const repo = vi.hoisted(() => ({
   get: vi.fn(),
   update: vi.fn(),
   event: vi.fn(),
+  retainedHistory: vi.fn(),
   matching: vi.fn(),
   insert: vi.fn(),
   insertOccurrence: vi.fn(),
   commitments: vi.fn(),
   insertCommitment: vi.fn(),
   updateCommitment: vi.fn(),
-  occurrences: vi.fn(),
+  outcomeSources: vi.fn(),
 }))
 vi.mock("@chatbotx.io/database/repositories", () => ({
   customerIssueRepository: repo,
 }))
 
-import { ingestIntelligenceIssues } from "../src/conversation-intelligence/issue-ingestion"
+import {
+  ingestIntelligenceIssues,
+  restoreRetainedIssue,
+} from "../src/conversation-intelligence/issue-ingestion"
 
 // Opaque transaction identity passed through to the repository test doubles.
 const tx = {} as Parameters<typeof ingestIntelligenceIssues>[3]
@@ -75,7 +79,7 @@ beforeEach(() => {
   repo.insert.mockResolvedValue({ id: "30" })
   repo.get.mockResolvedValue({ id: "30", version: 1, firstResolvedAt: null })
   repo.insertOccurrence.mockResolvedValue({ id: "40" })
-  repo.occurrences.mockResolvedValue([
+  repo.outcomeSources.mockResolvedValue([
     occurrence("40", "delivery:order-1", "WAITING_BUSINESS"),
   ])
 })
@@ -84,6 +88,7 @@ test("ingests explicit identity and actual first source time inside the same tra
   expect(repo.episodeOccurrence).toHaveBeenCalledWith(
     "1",
     "10",
+    JSON.stringify(["BUSINESS", "delivery", "order-1"]),
     "delivery:order-1",
     tx,
   )
@@ -374,14 +379,128 @@ test("rejects additions at the episode commitment limit while allowing a replay"
 })
 
 test("a 501st occurrence aborts ingestion before changing the issue or committing an event", async () => {
-  repo.occurrences.mockResolvedValue(
+  repo.outcomeSources.mockResolvedValue(
     Array.from({ length: 501 }, (_, index) =>
       occurrence(String(index), "delivery:order-1", "WAITING_BUSINESS"),
     ),
   )
   await expect(
     ingestIntelligenceIssues(episode, analysis, details(), tx),
-  ).rejects.toThrow("Issue occurrence limit exceeded")
+  ).rejects.toMatchObject({ data: { reason: "tooManyOccurrences" } })
   expect(repo.update).not.toHaveBeenCalled()
   expect(repo.event).not.toHaveBeenCalled()
+})
+
+test("separates delimiter collisions, legacy identities and free keys", async () => {
+  repo.episodeOccurrence.mockResolvedValue({
+    id: "90",
+    issueId: "30",
+    candidateKey: "a:b:c",
+    legacyIssues: [{ ...candidate, intent: "a:b", businessKey: "c" }],
+  })
+  const issues = [
+    { ...candidate, key: "one", intent: "a:b", businessKey: "c" },
+    { ...candidate, key: "two", intent: "a", businessKey: "b:c" },
+    { ...candidate, key: "a:b:c", businessKey: null },
+  ]
+  await ingestIntelligenceIssues(episode, analysis, details({ issues }), tx)
+  expect(repo.updateOccurrence).toHaveBeenCalledTimes(1)
+  expect(repo.insertOccurrence).toHaveBeenCalledTimes(2)
+  expect(
+    new Set(repo.episodeOccurrence.mock.calls.map((call) => call[2])).size,
+  ).toBe(3)
+})
+
+test("a later resolution supersedes the original identity after a legacy occurrence moves", () => {
+  const old = {
+    ...occurrence("1", "delivery:order-1", "WAITING_BUSINESS"),
+    legacyIssues: [candidate],
+  }
+  const resolved = occurrence(
+    "2",
+    JSON.stringify(["BUSINESS", "delivery", "order-1"]),
+    "RESOLVED",
+  )
+  expect(aggregateIssueOccurrences([old, resolved]).state).toBe("CLOSED")
+  const freeKey = {
+    ...old,
+    legacyIssues: [{ ...candidate, key: old.candidateKey, businessKey: null }],
+  }
+  expect(aggregateIssueOccurrences([freeKey, resolved]).state).toBe("OPEN")
+})
+
+test("retention restores the surviving source outcome and keeps explicit corrections", async () => {
+  repo.outcomeSources.mockResolvedValue([
+    occurrence("1", "delivery", "WAITING_BUSINESS"),
+  ])
+  repo.retainedHistory.mockResolvedValue({
+    firstResolvedAt: null,
+    corrections: [],
+  })
+  await restoreRetainedIssue("1", "30", tx)
+  expect(repo.update).toHaveBeenCalledWith(
+    "1",
+    "30",
+    expect.objectContaining({
+      outcome: "WAITING_BUSINESS",
+      state: "OPEN",
+      firstResolvedAt: null,
+      version: 2,
+    }),
+    tx,
+  )
+})
+
+test("retention replays corrections in event order and keeps manual priority after reopening", async () => {
+  const request = {
+    operationId: "00112233-4455-4677-8899-aabbccddeeff",
+    command: "CORRECT",
+    issueId: "30",
+    expectedVersion: 1,
+    targetId: null,
+    targetVersion: null,
+    occurrenceIds: [],
+    commitmentIds: [],
+    commitmentId: null,
+    reviewId: null,
+    acceptMatch: null,
+    title: null,
+    state: "CLOSED",
+    outcome: "RESOLVED",
+    priority: "URGENT",
+    reason: "Reviewed",
+    evidence: null,
+  }
+  const firstResolvedAt = new Date("2026-12-03")
+  repo.retainedHistory.mockResolvedValue({
+    firstResolvedAt,
+    corrections: [
+      {
+        id: "10",
+        type: "REOPEN",
+        payload: {
+          request: {
+            ...request,
+            command: "REOPEN",
+            priority: null,
+            outcome: null,
+          },
+        },
+      },
+      { id: "9", type: "CORRECT", payload: { request } },
+    ],
+  })
+  await restoreRetainedIssue("1", "30", tx)
+  expect(repo.update).toHaveBeenCalledWith(
+    "1",
+    "30",
+    {
+      outcome: "WAITING_BUSINESS",
+      state: "OPEN",
+      priority: "URGENT",
+      firstResolvedAt,
+      version: 2,
+    },
+    tx,
+  )
 })

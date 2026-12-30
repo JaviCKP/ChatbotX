@@ -55,7 +55,6 @@ export const conversationIntelligenceAPI = {
     .input(historyRequest.extend(workspace.shape))
     .use(workspaceAuthorizedMidddleware, (input) => input.workspaceId)
     .output(historyResource)
-    .errors(intelligenceErrors)
     .handler(({ context, input }) =>
       listIntelligenceHistory(
         { ...context, member: context.workspaceMember },
@@ -70,7 +69,6 @@ export const conversationIntelligenceAPI = {
     .input(versionsRequest.extend(workspace.shape))
     .use(workspaceAuthorizedMidddleware, (input) => input.workspaceId)
     .output(versionsResource)
-    .errors(intelligenceErrors)
     .handler(({ context, input }) =>
       listIntelligenceVersions(
         { ...context, member: context.workspaceMember },
@@ -85,7 +83,6 @@ export const conversationIntelligenceAPI = {
     .input(analysisVersionRequest.extend(workspace.shape))
     .use(workspaceAuthorizedMidddleware, (input) => input.workspaceId)
     .output(analysisResource)
-    .errors(intelligenceErrors)
     .handler(({ context, input }) =>
       getIntelligenceAnalysis(
         { ...context, member: context.workspaceMember },

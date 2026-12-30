@@ -19625,6 +19625,7 @@
     "openSource": "Buka percakapan sumber",
     "sourceLimit": "Pesan tidak ditemukan dalam 20 halaman",
     "invalidRange": "Pilih rentang yang valid hingga 90 hari.",
+    "tooManyOccurrences": "Batas kemunculan masalah atau komitmen telah tercapai.",
     "reportLimit": "Terlalu banyak hasil. Persempit filter.",
     "exportFailed": "Ekspor CSV gagal",
     "allCards": "Semua kartu",

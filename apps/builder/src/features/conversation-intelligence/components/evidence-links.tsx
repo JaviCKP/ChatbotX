@@ -72,7 +72,7 @@ export function EvidenceLinks({
   return (
     <div className="mt-1">
       <div className="flex flex-wrap gap-1">
-        {refs.map((ref, index) => (
+        {refs.map((ref) => (
           <Button
             className="h-6 px-1 text-xs"
             disabled={busy}
@@ -81,7 +81,7 @@ export function EvidenceLinks({
             type="button"
             variant="link"
           >
-            {t("source", { number: index + 1 })}
+            {t("source", { number: Number(ref.slice(1)) })}
           </Button>
         ))}
       </div>

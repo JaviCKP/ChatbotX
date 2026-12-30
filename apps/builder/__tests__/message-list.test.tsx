@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, type ReactNode } from "react"
+import { act, type ReactNode, type Ref, useImperativeHandle } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { MessageList } from "@/features/messages/message-list"
@@ -52,7 +52,9 @@ const chatStoreState = {
   updateMessageText: vi.fn(),
 }
 
+const scrollToIndex = vi.fn()
 type VirtuosoMockProps = {
+  ref: Ref<{ scrollToIndex: typeof scrollToIndex }>
   components: {
     Footer: () => ReactNode
     Header: () => ReactNode
@@ -139,12 +141,14 @@ vi.mock("@/features/messages/lib/private-reply", () => ({
 
 vi.mock("react-virtuoso", () => ({
   Virtuoso: ({
+    ref,
     components: { Footer, Header, List },
     data,
     firstItemIndex,
     itemContent,
     startReached,
   }: VirtuosoMockProps) => {
+    useImperativeHandle(ref, () => ({ scrollToIndex }))
     virtuosoPropsRef.current = { firstItemIndex, startReached }
     return (
       <div data-first-item-index={firstItemIndex} data-testid="message-list">
@@ -195,6 +199,24 @@ describe("MessageList", () => {
     })
   }
 
+  test("scrolls to the local index of evidence after prepending messages", () => {
+    chatStoreState.messages = [{ id: "m2", messageType: "incoming" }]
+    render()
+    chatStoreState.lastPrependedCount = 2
+    chatStoreState.prependSeq++
+    chatStoreState.messages = [
+      { id: "m0", messageType: "incoming" },
+      { id: "m1", messageType: "incoming" },
+      ...chatStoreState.messages,
+    ]
+    chatStoreState.evidenceTarget = target
+    render()
+    expect(scrollToIndex).toHaveBeenCalledWith({
+      index: 1,
+      align: "center",
+      behavior: "smooth",
+    })
+  })
   test("stops looking for evidence after twenty older pages", () => {
     chatStoreState.evidenceTarget = target
     chatStoreState.hasNextMessagePage = true

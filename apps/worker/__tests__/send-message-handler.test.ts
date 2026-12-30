@@ -1971,10 +1971,6 @@ describe("chat send-message handlers", () => {
       }
       const job = { workspaceId: "ws-1", episodeId: "episode-1" }
       // BullMQ persists dates as strings; the repository requires a Date.
-      mockFindIntelligenceMessage.mockImplementation((ref) => {
-        ref.createdAt.getTime()
-        return Promise.resolve(stored)
-      })
       mockStampIntelligenceAcceptance.mockResolvedValue(stamped)
       mockAcceptIntelligence.mockResolvedValue(job)
       mockRunChannelHandler.mockResolvedValueOnce({
@@ -1993,13 +1989,9 @@ describe("chat send-message handlers", () => {
         ),
       )
 
-      expect(mockFindIntelligenceMessage).toHaveBeenCalledWith({
-        workspaceId: "ws-1",
-        id: "msg-1",
-        createdAt,
-      })
+      expect(mockFindIntelligenceMessage).not.toHaveBeenCalled()
       expect(mockStampIntelligenceAcceptance).toHaveBeenCalledWith(
-        stored,
+        { workspaceId: "ws-1", id: "msg-1", createdAt },
         expect.any(Date),
       )
       expect(mockAcceptIntelligence).toHaveBeenCalledWith(stamped)

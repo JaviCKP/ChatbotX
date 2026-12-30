@@ -106,6 +106,8 @@ vi.mock("@chatbotx.io/database/repositories", () => ({
     redirectAliases: () => undefined,
     get: async (_workspace: string, id: string) =>
       state.issues.find((item) => item.id === id),
+    outcomeSources: async (_workspace: string, id: string) =>
+      state.occurrences.filter((item) => item.issueId === id),
     occurrences: async (_workspace: string, id: string) =>
       state.occurrences.filter((item) => item.issueId === id),
     issueCommitments: async (_workspace: string, id: string) =>
@@ -128,6 +130,28 @@ vi.mock("@chatbotx.io/database/repositories", () => ({
       const row = { ...item, id: "3" }
       state.issues.push(row)
       return row
+    },
+    moveSources: (
+      _workspace: string,
+      source: string,
+      target: string,
+      ids: string[],
+      commitments: string[],
+    ) => {
+      for (const row of state.occurrences) {
+        if (row.issueId === source && ids.includes(row.id)) {
+          row.issueId = target
+          row.proposedIssueId = null
+          row.reviewVersion++
+        }
+      }
+      for (const row of state.commitments) {
+        if (row.issueId === source && commitments.includes(row.id)) {
+          row.issueId = target
+          row.version++
+        }
+      }
+      return true
     },
     updateOccurrence: (
       _workspace: string,
@@ -153,10 +177,8 @@ vi.mock("@chatbotx.io/database/repositories", () => ({
   },
 }))
 
-import {
-  canonicalCommand,
-  customerIssueService,
-} from "../src/conversation-intelligence/issues"
+import { stableStringify } from "../src/audit/diff"
+import { customerIssueService } from "../src/conversation-intelligence/issues"
 
 const access = {
   workspaceId: "10",
@@ -248,7 +270,7 @@ test("a retry after JSONB key reordering is idempotent, but a changed payload co
   const result = await customerIssueService.command(access, command())
   const event = state.events[0]
   if (event) {
-    event.payload.request = JSON.parse(canonicalCommand(command()))
+    event.payload.request = JSON.parse(stableStringify(command()))
   }
   expect(await customerIssueService.command(access, command())).toMatchObject({
     eventId: result.eventId,
@@ -303,6 +325,8 @@ test("move touches only selected occurrences and updates both versions", async (
   )
   expect(state.occurrences.find((item) => item.id === "10")?.issueId).toBe("2")
   expect(state.issues.map((item) => item.version)).toEqual([2, 2])
+  expect(state.issues[0]?.canonicalId).toBe("2")
+  expect(state.events.at(-1)?.payload.redirected).toBe(true)
 })
 test("verification requires explicit readable evidence and preserves the original promise", async () => {
   state.commitments = [
@@ -422,7 +446,17 @@ test("reopen preserves first-resolution time but cannot keep a resolved outcome"
     firstResolvedAt,
   })
 })
+test("splitting all sources is rejected without creating an empty issue", async () => {
+  await expect(
+    customerIssueService.command(
+      access,
+      command({ command: "SPLIT", title: "Other", occurrenceIds: ["10"] }),
+    ),
+  ).rejects.toMatchObject({ data: { reason: "invalidOutput" } })
+  expect(state.issues).toHaveLength(2)
+})
 test("split moves selected sources and retains the source issue", async () => {
+  state.occurrences.push({ ...required(state.occurrences[0]), id: "11" })
   const result = await customerIssueService.command(
     access,
     command({
@@ -460,6 +494,7 @@ test("review acceptance moves only the proposed occurrence and checks target ver
     customerIssueService.command(access, { ...request, targetVersion: 9 }),
   ).rejects.toThrow("conflict")
   await customerIssueService.command(access, request)
+  expect(state.issues[0]?.canonicalId).toBe("2")
   expect(state.occurrences[0]).toMatchObject({
     issueId: "2",
     proposedIssueId: null,
@@ -579,9 +614,16 @@ test.each([
   expect(state.events).toHaveLength(0)
   expect(state.occurrences[0]?.issueId).toBe("1")
   const retry = { ...request, commitmentIds: ["80"] }
+  if (action === "SPLIT") {
+    await expect(customerIssueService.command(access, retry)).rejects.toThrow(
+      "invalidOutput",
+    )
+    expect(state.commitments[0]?.issueId).toBe("1")
+    return
+  }
   await customerIssueService.command(access, retry)
   expect((await customerIssueService.command(access, retry)).reused).toBe(true)
-  expect(state.commitments[0]?.issueId).toBe(action === "SPLIT" ? "3" : "2")
+  expect(state.commitments[0]?.issueId).toBe("2")
 })
 
 test("501 standalone commitments use a separate cursor even with an empty issue page", async () => {

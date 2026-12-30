@@ -52,7 +52,7 @@ function visibleEpisodes(input: ReportWindow) {
 }
 
 const limit = 10_001
-/** Restrict the reporting cohorts before applying the service's overflow sentinel. */
+/** Return null on overflow before passing an oversized cohort into the next query. */
 export const intelligenceReportRepository = {
   visibleEpisodes,
   async load(input: ReportWindow) {
@@ -128,10 +128,16 @@ export const intelligenceReportRepository = {
       .from(issue)
       .where(inArray(issue.id, scopedIssues))
       .limit(limit)
+    if (issues.length === limit) {
+      return null
+    }
     const ids = issues.map((item) => item.id)
     const [occurrences, commitments] = await Promise.all([
       db
-        .select()
+        .select({
+          issueId: occurrence.issueId,
+          analysisId: occurrence.analysisId,
+        })
         .from(occurrence)
         .where(
           and(
@@ -141,7 +147,16 @@ export const intelligenceReportRepository = {
         )
         .limit(limit),
       db
-        .select()
+        .select({
+          id: commitment.id,
+          issueId: commitment.issueId,
+          analysisId: commitment.analysisId,
+          state: commitment.state,
+          verifiedAt: commitment.verifiedAt,
+          createdAt: commitment.createdAt,
+          responsibleParty: commitment.responsibleParty,
+          dueAt: commitment.dueAt,
+        })
         .from(commitment)
         .where(
           and(
@@ -155,6 +170,9 @@ export const intelligenceReportRepository = {
         )
         .limit(limit),
     ])
+    if (occurrences.length === limit || commitments.length === limit) {
+      return null
+    }
     const aliasIds = issues
       .filter((item) => item.canonicalId)
       .map((item) => item.id)
@@ -169,7 +187,10 @@ export const intelligenceReportRepository = {
             // A later merge changed the live canonicalId, but not these issues' identity at period end.
             aliasIds.length
               ? and(
-                  eq(event.type, "MERGE"),
+                  or(
+                    eq(event.type, "MERGE"),
+                    sql`${event.payload}->>'redirected' = 'true'`,
+                  ),
                   sql`${event.createdAt} >= ${to}`,
                   inArray(sql<string>`${event.payload}->>'sourceId'`, aliasIds),
                 )
@@ -187,10 +208,19 @@ export const intelligenceReportRepository = {
         ),
       )
       .limit(limit)
+    if (events.length === limit) {
+      return null
+    }
     const linked = new Set(
       [...occurrences, ...commitments].map((item) => item.analysisId),
     )
     for (const row of events) {
+      if (
+        row.type === "DETECTED" &&
+        typeof row.payload.analysisId === "string"
+      ) {
+        linked.add(row.payload.analysisId)
+      }
       if (row.type !== "VERIFY") {
         continue
       }
@@ -221,7 +251,22 @@ export const intelligenceReportRepository = {
         ),
       )
     const rows = await db
-      .select({ analysis })
+      .select({
+        analysis: {
+          id: analysis.id,
+          episodeId: analysis.episodeId,
+          sources: analysis.sources,
+          versionNo: analysis.versionNo,
+          analyzedAt: analysis.analyzedAt,
+          output: sql<
+            Pick<typeof analysis.$inferSelect.output, "outcome">
+          >`jsonb_build_object('outcome', ${analysis.output}->'outcome')`,
+          details: sql<Pick<
+            NonNullable<typeof analysis.$inferSelect.details>,
+            "sentiment" | "findings"
+          > | null>`jsonb_build_object('sentiment',${analysis.details}->'sentiment','findings',${analysis.details}->'findings')`,
+        },
+      })
       .from(analysis)
       .innerJoin(episode, eq(episode.id, analysis.episodeId))
       .where(
@@ -240,9 +285,19 @@ export const intelligenceReportRepository = {
         ),
       )
       .limit(limit)
+    if (rows.length === limit) {
+      return null
+    }
     const analyses = rows.map((row) => row.analysis)
     const episodes = await db
-      .select()
+      .select({
+        id: episode.id,
+        workspaceId: episode.workspaceId,
+        conversationId: episode.conversationId,
+        contactId: episode.contactId,
+        startedAt: episode.startedAt,
+        jobState: episode.jobState,
+      })
       .from(episode)
       .where(
         and(
@@ -256,6 +311,8 @@ export const intelligenceReportRepository = {
         ),
       )
       .limit(limit)
-    return { issues, occurrences, events, commitments, analyses, episodes }
+    return episodes.length === limit
+      ? null
+      : { issues, occurrences, events, commitments, analyses, episodes }
   },
 }

@@ -19625,6 +19625,7 @@
     "openSource": "Åbn kildesamtalen",
     "sourceLimit": "Beskeden blev ikke fundet på 20 sider",
     "invalidRange": "Vælg en gyldig periode på op til 90 dage.",
+    "tooManyOccurrences": "Grænsen for forekomster eller tilsagn er nået.",
     "reportLimit": "For mange resultater. Begræns filtrene.",
     "exportFailed": "CSV-eksport mislykkedes",
     "allCards": "Alle kort",

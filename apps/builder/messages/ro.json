@@ -19625,6 +19625,7 @@
     "openSource": "Deschide conversația sursă",
     "sourceLimit": "Mesaj negăsit în 20 de pagini",
     "invalidRange": "Alegeți o perioadă validă de până la 90 de zile.",
+    "tooManyOccurrences": "S-a atins limita de apariții sau angajamente.",
     "reportLimit": "Prea multe rezultate. Restrângeți filtrele.",
     "exportFailed": "Exportul CSV a eșuat",
     "allCards": "Toate cardurile",

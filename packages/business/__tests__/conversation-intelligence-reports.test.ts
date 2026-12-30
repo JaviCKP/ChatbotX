@@ -14,7 +14,9 @@ import {
 import { calculateIntelligenceReports } from "../src/conversation-intelligence/report-calculation"
 import { intelligenceReportCatalog } from "../src/conversation-intelligence/report-catalog"
 
-type Data = Awaited<ReturnType<typeof intelligenceReportRepository.load>>
+type Data = NonNullable<
+  Awaited<ReturnType<typeof intelligenceReportRepository.load>>
+>
 const from = new Date("2026-12-01T00:00:00Z"),
   to = new Date("2026-12-08T00:00:00Z"),
   now = new Date("2026-12-08T12:00:00Z")

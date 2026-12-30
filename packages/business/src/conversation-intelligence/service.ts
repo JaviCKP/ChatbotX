@@ -36,7 +36,10 @@ import { resolveWorkspaceFreezeReasonById } from "../workspace-lifecycle/with-bl
 import { manualIntelligenceAuthorized } from "./authorization"
 import { intelligenceIssuesEnabled } from "./capabilities"
 import { intelligenceException } from "./exception"
-import { ingestIntelligenceIssues } from "./issue-ingestion"
+import {
+  ingestIntelligenceIssues,
+  restoreRetainedIssue,
+} from "./issue-ingestion"
 import {
   acceptanceOf,
   boundedContext,
@@ -70,7 +73,9 @@ export type IntelligenceScope = {
 
 type SourceBatch = Map<
   string,
-  Awaited<ReturnType<typeof messageService.findManyForIntelligence>>[number]
+  Awaited<ReturnType<typeof messageService.findManyForIntelligence>>[number] & {
+    digest?: Promise<string>
+  }
 >
 function sourceKey(ref: { id: string; createdAt: string | Date }) {
   return `${ref.id}:${new Date(ref.createdAt).getTime()}`
@@ -88,7 +93,7 @@ class ConversationIntelligenceService extends BaseService {
     }
   }
 
-  private async activeWorkspace(workspaceId: string, tx: Transaction) {
+  private async activeWorkspace(workspaceId: string, tx?: Transaction) {
     const workspace = await repository.workspace(workspaceId, tx)
     if (!workspace || workspace.scheduledDeletionAt) {
       throw intelligenceException("sourceUnavailable", 409)
@@ -186,6 +191,15 @@ class ConversationIntelligenceService extends BaseService {
     if (!eligibleMessage(message)) {
       return null
     }
+    if (!(await repository.enabled(message.workspaceId))?.enabledAt) {
+      return null
+    }
+    return this.acceptEligible(message)
+  }
+
+  private async acceptEligible(
+    message: MessageModel,
+  ): Promise<IntelligenceJob | null> {
     const conversation = await this.assertAccess({
       workspaceId: message.workspaceId,
       conversationId: message.conversationId,
@@ -352,7 +366,7 @@ class ConversationIntelligenceService extends BaseService {
       for (const row of rows) {
         const key = sourceKey(row)
         if (!messages.has(key)) {
-          messages.set(key, row)
+          messages.set(key, { ...row })
         }
       }
     }
@@ -416,8 +430,8 @@ class ConversationIntelligenceService extends BaseService {
   }
 
   async readSources(
-    episode: ConversationEpisodeModel,
-    sources = episode.sources,
+    episode: Pick<ConversationEpisodeModel, "workspaceId" | "conversationId">,
+    sources: IntelligenceSource[],
     batch?: SourceBatch,
   ) {
     const rows = batch ?? (await this.sourceBatch(episode.workspaceId, sources))
@@ -427,9 +441,15 @@ class ConversationIntelligenceService extends BaseService {
         if (
           !message ||
           message.conversationId !== episode.conversationId ||
-          !eligibleMessage(message) ||
-          (await sourceOf(message, source.acceptedAt)).hash !== source.hash
+          !eligibleMessage(message)
         ) {
+          return null
+        }
+        // A batch belongs to one read. Never reuse a digest across requests or shard rechecks.
+        message.digest ??= sourceOf(message, source.acceptedAt).then(
+          (current) => current.hash,
+        )
+        if ((await message.digest) !== source.hash) {
           return null
         }
         return { source, text: message.text ?? "", sender: message.senderType }
@@ -486,6 +506,11 @@ class ConversationIntelligenceService extends BaseService {
       blockedReason = "empty"
     } else if (!context?.length) {
       blockedReason = "sourceUnavailable"
+    } else if (
+      episode.jobState === "invalidated" &&
+      episode.errorCode === "invalidOutput"
+    ) {
+      blockedReason = "tooManyOccurrences"
     } else if (!reusable && episode.attempts >= CI_MAX_ATTEMPTS) {
       blockedReason = "attemptBudgetExhausted"
     }
@@ -612,20 +637,23 @@ class ConversationIntelligenceService extends BaseService {
         scope,
         tx,
       )
-      const batch = await this.sourceBatch(
-        input.workspaceId,
-        records.flatMap((row) => row.analysis.sources),
-      )
-      for (const { analysis, episode } of records) {
-        if (
-          intelligenceOutput.safeParse(analysis.output).success &&
-          (await this.readSources(episode, analysis.sources, batch))
-        ) {
-          readable.set(analysis.id, {
-            episodeId: episode.id,
-            conversationId: episode.conversationId,
-            sourceCount: analysis.sources.length,
-          })
+      for (let offset = 0; offset < records.length; offset += 50) {
+        const chunk = records.slice(offset, offset + 50)
+        const batch = await this.sourceBatch(
+          input.workspaceId,
+          chunk.flatMap((row) => row.analysis.sources),
+        )
+        for (const { analysis, episode } of chunk) {
+          if (
+            intelligenceOutput.safeParse(analysis.output).success &&
+            (await this.readSources(episode, analysis.sources, batch))
+          ) {
+            readable.set(analysis.id, {
+              episodeId: episode.id,
+              conversationId: episode.conversationId,
+              sourceCount: analysis.sources.length,
+            })
+          }
         }
       }
     }
@@ -667,12 +695,14 @@ class ConversationIntelligenceService extends BaseService {
     input: IntelligenceScope &
       IntelligenceAnalysisRequest & {
         actor: string
-        assertModelReady?: () => Promise<void>
+        assertModelReady?: (
+          models: IntelligenceSettingsInput["orderedModels"],
+        ) => Promise<void>
       },
   ) {
     await this.assertAccess(input)
     await this.assertWritable(input.workspaceId)
-    return repository.locked(input.workspaceId, async (tx) => {
+    const prepare = async (tx?: Transaction) => {
       await this.activeWorkspace(input.workspaceId, tx)
       const settings = await repository.settings(input.workspaceId, tx)
       const episode = await repository.current(
@@ -702,7 +732,8 @@ class ConversationIntelligenceService extends BaseService {
             input.workspaceId,
             episode.inboxId,
             tx,
-          )) && (await this.readSources(episode))
+          )) &&
+          (tx || (await this.readSources(episode, episode.sources)))
         )
       ) {
         throw intelligenceException("sourceUnavailable")
@@ -735,10 +766,19 @@ class ConversationIntelligenceService extends BaseService {
           job: this.toJob(episode),
         }
       }
+      if (
+        episode.jobState === "invalidated" &&
+        episode.errorCode === "invalidOutput"
+      ) {
+        throw intelligenceException("tooManyOccurrences")
+      }
       if (episode.attempts >= CI_MAX_ATTEMPTS) {
         throw intelligenceException("attemptBudgetExhausted")
       }
-      await input.assertModelReady?.()
+      if (!tx) {
+        await input.assertModelReady?.(settings.orderedModels)
+        return null
+      }
       const at = new Date()
       const updated = await repository.updateEpisode(
         input.workspaceId,
@@ -761,7 +801,23 @@ class ConversationIntelligenceService extends BaseService {
         analysisId: null,
         job: this.toJob(updated),
       }
+    }
+    const ready = await prepare()
+    if (ready) {
+      return ready
+    }
+    // Recheck the tuple and possible reuse after model discovery, under the workspace lock.
+    return repository.locked(input.workspaceId, async (tx) => {
+      const result = await prepare(tx)
+      if (!result) {
+        throw intelligenceException("conflict", 409)
+      }
+      return result
     })
+  }
+
+  deferBlocked(job: IntelligenceJob) {
+    return repository.deferBlocked(job)
   }
 
   async claim(job: IntelligenceJob) {
@@ -937,7 +993,12 @@ class ConversationIntelligenceService extends BaseService {
         await this.releaseRunning(episode, tx)
         return null
       }
-      const sources = await this.readSources(episode)
+      const batch = await this.sourceBatch(job.workspaceId, episode.sources)
+      const sources = await this.readSources(episode, episode.sources, batch)
+      if (!sources) {
+        await this.refreshSources(episode, tx, batch)
+        return null
+      }
       const authorized =
         !!(await repository.sourceAvailable(
           job.workspaceId,
@@ -953,8 +1014,7 @@ class ConversationIntelligenceService extends BaseService {
         episode.settingsVersion !== lease.settingsVersion ||
         setting.version !== lease.settingsVersion ||
         episode.sourceRevision !== lease.sourceRevision ||
-        new Date(lease.until) <= new Date() ||
-        !sources
+        new Date(lease.until) <= new Date()
       ) {
         await repository.updateEpisode(
           job.workspaceId,
@@ -962,21 +1022,13 @@ class ConversationIntelligenceService extends BaseService {
           {
             processingSnapshot: null,
             manualRequest: null,
-            ...(sources
-              ? {
-                  jobState:
-                    episode.attempts >= CI_MAX_ATTEMPTS ? "failed" : "pending",
-                  dueAt: episode.autoDueAt,
-                  errorCode:
-                    episode.attempts >= CI_MAX_ATTEMPTS
-                      ? "attemptBudgetExhausted"
-                      : null,
-                }
-              : {
-                  errorCode: "sourceUnavailable",
-                  jobState: "invalidated",
-                  latestAnalysisId: null,
-                }),
+            jobState:
+              episode.attempts >= CI_MAX_ATTEMPTS ? "failed" : "pending",
+            dueAt: episode.autoDueAt,
+            errorCode:
+              episode.attempts >= CI_MAX_ATTEMPTS
+                ? "attemptBudgetExhausted"
+                : null,
           },
           tx,
         )
@@ -1052,6 +1104,7 @@ class ConversationIntelligenceService extends BaseService {
     job: IntelligenceJob,
     lease: IntelligenceLease,
     reason:
+      | "tooManyOccurrences"
       | "providerError"
       | "modelUnavailable"
       | "invalidOutput"
@@ -1076,18 +1129,44 @@ class ConversationIntelligenceService extends BaseService {
         return
       }
       const sameRevision = episode.sourceRevision === lease.sourceRevision
+      if (sameRevision && reason === "sourceUnavailable") {
+        const refreshed = await this.refreshSources(episode, tx)
+        if (refreshed.sourceRevision !== lease.sourceRevision) {
+          return
+        }
+      }
+      if (!sameRevision) {
+        await repository.updateEpisode(
+          job.workspaceId,
+          episode.id,
+          { processingSnapshot: null },
+          tx,
+        )
+        return
+      }
+      if (reason === "tooManyOccurrences") {
+        // A deterministic ingestion limit cannot be fixed by another paid inference.
+        await repository.updateEpisode(
+          job.workspaceId,
+          episode.id,
+          {
+            processingSnapshot: null,
+            manualRequest: null,
+            jobState: "invalidated",
+            errorCode: "invalidOutput",
+          },
+          tx,
+        )
+        return
+      }
       await repository.updateEpisode(
         job.workspaceId,
         episode.id,
         {
           processingSnapshot: null,
-          ...(sameRevision
-            ? {
-                jobState: "failed",
-                errorCode: reason,
-                dueAt: new Date(Date.now() + 2000 * 2 ** (lease.attempt - 1)),
-              }
-            : {}),
+          jobState: "failed",
+          errorCode: reason,
+          dueAt: new Date(Date.now() + 2000 * 2 ** (lease.attempt - 1)),
         },
         tx,
       )
@@ -1175,6 +1254,7 @@ class ConversationIntelligenceService extends BaseService {
       )
       const versions = new Map(retained.map((row) => [row.id, row]))
       const affected = new Set<ConversationEpisodeModel>()
+      const removals: string[] = []
       for (const { analysis, episode } of invalid) {
         const row = current.get(episode.id)
         const stored = versions.get(analysis.id)
@@ -1185,9 +1265,23 @@ class ConversationIntelligenceService extends BaseService {
           stored.episodeId === episode.id &&
           stored.sourceRevision === analysis.sourceRevision
         ) {
-          await repository.deleteAnalysis(workspaceId, analysis.id, tx)
+          removals.push(analysis.id)
           affected.add(row)
         }
+      }
+      if (!removals.length) {
+        return
+      }
+      const issues = await customerIssueRepository.removeDetections(
+        workspaceId,
+        removals,
+        tx,
+      )
+      for (const id of removals) {
+        await repository.deleteAnalysis(workspaceId, id, tx)
+      }
+      for (const issueId of issues) {
+        await restoreRetainedIssue(workspaceId, issueId, tx)
       }
       for (const row of affected) {
         await this.refreshSources(row, tx, confirmed)
@@ -1199,27 +1293,46 @@ class ConversationIntelligenceService extends BaseService {
   async reconcileStorage() {
     const errors: unknown[] = []
     for (const setting of await repository.recoverySettings()) {
-      try {
-        let recoveryCursor = setting.recoveryCursor
-        if (setting.enabled && setting.enabledAt) {
+      let recoveryCursor = setting.recoveryCursor
+      let retentionCursor = setting.retentionCursor
+      const recordFailure = (error: unknown) => {
+        logger.warn(
+          { workspaceId: setting.workspaceId, err: normalizeError(error) },
+          "Conversation intelligence storage scan failed",
+        )
+        errors.push(error)
+      }
+      if (setting.enabled && setting.enabledAt) {
+        try {
           const rows = await messageService.listIntelligenceRecovery({
             workspaceId: setting.workspaceId,
             enabledAt: setting.enabledAt,
             after: recoveryCursor,
             limit: 100,
           })
+          // Continue the page after a bad row. The next full scan retries missed writes.
           for (const message of rows) {
-            await this.accept(message)
+            try {
+              if (eligibleMessage(message)) {
+                await this.acceptEligible(message)
+              }
+            } catch (error) {
+              recordFailure(error)
+            }
           }
           const last = rows.at(-1)
           recoveryCursor =
             rows.length === 100 && last
               ? { createdAt: last.createdAtText, id: last.id }
               : null
+        } catch (error) {
+          recordFailure(error)
         }
+      }
+      try {
         const analyses = await repository.retentionPage(
           setting.workspaceId,
-          setting.retentionCursor,
+          retentionCursor,
         )
         if (analyses.length) {
           await this.reconcileAnalyses(setting.workspaceId, analyses)
@@ -1229,24 +1342,24 @@ class ConversationIntelligenceService extends BaseService {
             customerIssueRepository.pruneOrphans(setting.workspaceId, tx),
           )
         }
-        await repository.checkpoint(
+        retentionCursor =
+          analyses.length === 50 ? (analyses.at(-1)?.id ?? null) : null
+      } catch (error) {
+        recordFailure(error)
+      }
+      // Rotate workspaces on every attempt. Each cursor advances only for its own completed page.
+      await repository
+        .checkpoint(
           setting.workspaceId,
           setting.version,
           {
             recoveryCursor,
-            retentionCursor:
-              analyses.length === 50 ? (analyses.at(-1)?.id ?? null) : null,
+            retentionCursor,
             reconciledAt: new Date(),
           },
           setting.reconciledAt,
         )
-      } catch (error) {
-        logger.warn(
-          { workspaceId: setting.workspaceId, err: normalizeError(error) },
-          "Conversation intelligence storage scan failed",
-        )
-        errors.push(error)
-      }
+        .catch(recordFailure)
     }
     if (errors.length) {
       throw new AggregateError(
@@ -1272,8 +1385,12 @@ class ConversationIntelligenceService extends BaseService {
     const rows = await repository.due()
     const jobs: IntelligenceJob[] = []
     for (const { episode } of rows) {
-      const job = await repository
-        .locked(episode.workspaceId, async (tx) => {
+      try {
+        const batch = await this.sourceBatch(
+          episode.workspaceId,
+          episode.sources,
+        )
+        const job = await repository.locked(episode.workspaceId, async (tx) => {
           const found = await repository.episode(
             episode.workspaceId,
             episode.id,
@@ -1281,6 +1398,7 @@ class ConversationIntelligenceService extends BaseService {
           )
           if (
             !found ||
+            found.sourceRevision !== episode.sourceRevision ||
             found.attempts >= CI_MAX_ATTEMPTS ||
             found.jobState === "completed" ||
             found.jobState === "invalidated" ||
@@ -1289,20 +1407,14 @@ class ConversationIntelligenceService extends BaseService {
           ) {
             return null
           }
-          const current = await this.refreshSources(found, tx)
+          const current = await this.refreshSources(found, tx, batch)
           if (current.jobState === "invalidated") {
             return null
           }
           const setting = await repository.settings(episode.workspaceId, tx)
           if (
-            !(current && setting?.enabled) ||
+            !setting?.enabled ||
             current.activationVersion !== setting.activationVersion
-          ) {
-            return null
-          }
-          if (
-            current.processingSnapshot &&
-            new Date(current.processingSnapshot.until) > new Date()
           ) {
             return null
           }
@@ -1328,19 +1440,18 @@ class ConversationIntelligenceService extends BaseService {
           )
           return this.toJob(updated)
         })
-        .catch((error) => {
-          logger.warn(
-            {
-              err: normalizeError(error),
-              workspaceId: episode.workspaceId,
-              episodeId: episode.id,
-            },
-            "Conversation analysis scheduling failed",
-          )
-          return null
-        })
-      if (job) {
-        jobs.push(job)
+        if (job) {
+          jobs.push(job)
+        }
+      } catch (error) {
+        logger.warn(
+          {
+            err: normalizeError(error),
+            workspaceId: episode.workspaceId,
+            episodeId: episode.id,
+          },
+          "Conversation analysis scheduling failed",
+        )
       }
     }
     return jobs

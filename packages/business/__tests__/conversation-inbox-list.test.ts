@@ -390,6 +390,7 @@ test("snapshot predicates include inbox filters before 5001 and stale uses both 
       settingsVersion: 1,
     },
   }
+  snapshots.enabled.mockReturnValue(true)
   snapshots.candidates.mockResolvedValueOnce(new Array(5001).fill(snapshot))
   const filters = { needsAttention: true }
   await expect(listInboxPage({ ...input, filters })).rejects.toThrow()
@@ -420,4 +421,29 @@ test("snapshot predicates include inbox filters before 5001 and stale uses both 
   expect(
     (await listInboxPage({ ...input, filters: {} })).rows[0]?.intelligence,
   ).toBeNull()
+})
+
+test("membership limits source validation to visible conversation ids", async () => {
+  snapshots.enabled.mockReturnValue(true)
+  snapshots.candidates.mockResolvedValue([])
+  await listInboxMembership({
+    workspaceId: "ws-1",
+    access: { includeEmailAndPhone: true },
+    conversationIds: ["1", "2"],
+    filters: { needsAttention: true },
+  })
+  expect(snapshots.candidates).toHaveBeenLastCalledWith(
+    "ws-1",
+    expect.anything(),
+    expect.objectContaining({ conversationIds: ["1", "2"] }),
+  )
+})
+
+test("disabled intelligence filters fail before a snapshot query", async () => {
+  snapshots.enabled.mockReturnValue(false)
+  snapshots.candidates.mockClear()
+  await expect(
+    listInboxPage({ ...input, filters: { needsAttention: true } }),
+  ).rejects.toThrow()
+  expect(snapshots.candidates).not.toHaveBeenCalled()
 })

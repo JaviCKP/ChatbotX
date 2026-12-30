@@ -4,15 +4,27 @@ import {
   intelligencePriority,
 } from "@chatbotx.io/database/partials"
 import { Button } from "@chatbotx.io/ui/components/ui/button"
+import { useQuery } from "@tanstack/react-query"
 import { useTranslations } from "next-intl"
 import {
   OptionRow,
   type PanelProps,
 } from "@/features/conversations/components/filters/filter-rows"
+import { useWorkspaceId } from "@/hooks/routing"
+import { orpc } from "@/lib/orpc/query"
 
 import { outcomes, priorities } from "../lib/labels"
 export function IntelligenceFilter({ filters, onChange }: PanelProps) {
   const t = useTranslations("conversationIntelligence")
+  const workspaceId = useWorkspaceId()
+  const capabilities = useQuery(
+    orpc.conversationIntelligenceAPI.getCapabilities.queryOptions({
+      input: { workspaceId },
+    }),
+  )
+  if (!capabilities.data?.issues) {
+    return null
+  }
   const toggle = <T extends string>(values: T[] | undefined, value: T) =>
     values?.includes(value)
       ? values.filter((item) => item !== value)

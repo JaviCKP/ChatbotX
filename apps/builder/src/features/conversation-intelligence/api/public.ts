@@ -22,6 +22,7 @@ import {
   settingsRequest,
   versionsRequest,
 } from "../schema/action"
+import { intelligenceErrors } from "../schema/errors"
 import {
   analysisRequestResource,
   analysisResource,
@@ -34,10 +35,6 @@ import {
 } from "../schema/resource"
 import { intelligenceIssuesPublic } from "./public-issues"
 import { intelligenceReportsPublic } from "./public-reports"
-
-export { intelligenceErrors } from "../schema/errors"
-
-import { intelligenceErrors } from "../schema/errors"
 
 const settingsRead = workspaceTokenAuthAPIForScope(["settings", "inbox"])
 const settingsWrite = workspaceTokenAuthAPIForScope("settings")

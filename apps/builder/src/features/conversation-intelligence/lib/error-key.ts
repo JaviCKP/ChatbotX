@@ -1,4 +1,5 @@
 const reasons = {
+  tooManyOccurrences: "tooManyOccurrences",
   selectCommitments: "selectCommitments",
   storageUnavailable: "error",
   reportLimit: "reportLimit",

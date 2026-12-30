@@ -19625,6 +19625,7 @@
     "openSource": "Mənbə söhbətini aç",
     "sourceLimit": "Mesaj 20 səhifədə tapılmadı",
     "invalidRange": "90 günədək düzgün aralıq seçin.",
+    "tooManyOccurrences": "Hadisə və ya öhdəlik limitinə çatılıb.",
     "reportLimit": "Nəticə çoxdur. Filtri daraldın.",
     "exportFailed": "CSV ixracı alınmadı",
     "allCards": "Bütün kartlar",

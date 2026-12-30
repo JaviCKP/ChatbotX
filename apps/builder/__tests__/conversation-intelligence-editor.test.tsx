@@ -10,7 +10,12 @@ vi.mock("@/lib/orpc/orpc", () => ({
   client: { conversationIntelligenceAPI: { commandIssue: save } },
 }))
 vi.mock("@/lib/orpc/query", () => ({
-  orpc: { conversationIntelligenceAPI: { get: { queryOptions: () => ({}) } } },
+  orpc: {
+    conversationIntelligenceAPI: {
+      getIssue: { queryOptions: () => ({}) },
+      get: { queryOptions: () => ({}) },
+    },
+  },
 }))
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({}) }))
 vi.mock("@/features/conversation-intelligence/hooks/use-intelligence", () => ({

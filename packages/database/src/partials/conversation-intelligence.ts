@@ -1,7 +1,13 @@
 import { zodBigintAsString } from "@chatbotx.io/utils"
 import { z } from "zod"
-import { aiAgentModelConfig } from "./ai"
+import { type AIAgentModelConfig, aiAgentModelConfig } from "./ai"
 
+export function intelligenceModelKey(model: AIAgentModelConfig) {
+  if ("integrationId" in model) {
+    return `openaiCompatible-${model.integrationId}`
+  }
+  return "kind" in model ? model.kind : model.provider
+}
 export const intelligenceIdleSeconds = [
   300, 600, 900, 1200, 1800, 2700, 3600, 7200, 10_800, 21_600, 28_800, 43_200,
   86_400,
@@ -73,7 +79,7 @@ export const intelligenceSettingsInput = z.strictObject({
     .array(aiAgentModelConfig)
     .max(20)
     .describe(
-      "Ordered fallback models from conversationIntelligence.listModels; Platform is prioritized when available.",
+      "Model overrides for connected providers. AI Platform is first when available, then connected providers in catalog order. At most three attempts. A maximum of 20 entries includes Platform.",
     ),
   reasoning: intelligenceReasoning.describe(
     "Reasoning effort where supported by the selected model.",

@@ -79,6 +79,23 @@ test("persists provider failure before requesting retry", async () => {
   await expect(handleAnalyzeConversation(job)).rejects.toThrow("providerError")
   expect(mocks.fail).toHaveBeenCalledWith(job, { attempt: 1 }, "providerError")
 })
+test("an occurrence limit stops retries after the first paid generation", async () => {
+  const { ChatbotXException } = await import("@chatbotx.io/business/errors")
+  const error = new ChatbotXException(
+    "Limit reached",
+    "conversationIntelligence",
+    422,
+  )
+  error.data = { reason: "tooManyOccurrences" }
+  mocks.finish.mockRejectedValueOnce(error)
+  await handleAnalyzeConversation(job)
+  expect(mocks.generate).toHaveBeenCalledTimes(1)
+  expect(mocks.fail).toHaveBeenCalledWith(
+    job,
+    { attempt: 1 },
+    "tooManyOccurrences",
+  )
+})
 test("blocked workspace exits without retry or paid work", async () => {
   mocks.guard.mockResolvedValue(undefined)
   await handleAnalyzeConversation(job)

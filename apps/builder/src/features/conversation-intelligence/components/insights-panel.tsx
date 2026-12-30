@@ -44,8 +44,24 @@ export function InsightsPanel({
     orpc.conversationIntelligenceAPI.get.queryOptions({
       input: { workspaceId, id: conversationId },
       refetchInterval: (query) => {
-        const state = query.state.data?.episode?.jobState
-        return state === "pending" || state === "running" ? 5000 : false
+        const data = query.state.data
+        const episode = data?.episode
+        if (!episode) {
+          return false
+        }
+        if (episode.jobState === "running") {
+          return 5000
+        }
+        if (
+          episode.jobState === "pending" ||
+          (episode.jobState === "failed" && !data?.preview.blockedReason)
+        ) {
+          return Math.max(
+            5000,
+            Math.min(60_000, new Date(episode.dueAt).getTime() - Date.now()),
+          )
+        }
+        return false
       },
       refetchOnWindowFocus: "always",
     }),
@@ -109,7 +125,6 @@ export function InsightsPanel({
       staleTime: 0,
     }),
   )
-  const [confirm, setConfirm] = useState(false)
   const [previewState, setPreviewState] = useState<IntelligenceResource | null>(
     null,
   )
@@ -310,7 +325,6 @@ export function InsightsPanel({
           }
           onClick={() => {
             setPreviewState(state)
-            setConfirm(true)
           }}
           size="sm"
           variant="outline"
@@ -325,13 +339,17 @@ export function InsightsPanel({
         selected={selected}
         workspaceId={workspaceId}
       />
-      {confirm && (
+      {previewState && (
         <AnalyzeNowDialog
           conversationId={conversationId}
           key={conversationId}
-          onOpenChange={setConfirm}
-          open={confirm}
-          state={previewState ?? state}
+          onOpenChange={(open) => {
+            if (!open) {
+              setPreviewState(null)
+            }
+          }}
+          open
+          state={previewState}
           workspaceId={workspaceId}
         />
       )}
@@ -357,7 +375,7 @@ function AnalyzeNowDialog({
   const format = useFormatter()
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<string | null>(null)
-  const invalidate = useInvalidateIntelligence()
+  const invalidate = useInvalidateIntelligence(workspaceId, conversationId)
   const analyze = async () => {
     if (!state.episode) {
       return

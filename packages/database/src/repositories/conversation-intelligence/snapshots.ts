@@ -22,7 +22,22 @@ export const intelligenceSnapshotRepository = {
     } = {},
   ) {
     return db
-      .select({ episode, analysis })
+      .select({
+        episode: {
+          workspaceId: episode.workspaceId,
+          conversationId: episode.conversationId,
+          sourceRevision: episode.sourceRevision,
+        },
+        analysis: {
+          id: analysis.id,
+          sources: analysis.sources,
+          settingsVersion: analysis.settingsVersion,
+          sourceRevision: analysis.sourceRevision,
+          output: sql<
+            Pick<IntelligenceOutput, "outcome" | "priority">
+          >`jsonb_build_object('outcome',${analysis.output}->'outcome','priority',${analysis.output}->'priority')`,
+        },
+      })
       .from(episode)
       .innerJoin(
         conversation,

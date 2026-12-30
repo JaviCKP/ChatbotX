@@ -19625,6 +19625,7 @@
     "openSource": "Open source conversation",
     "sourceLimit": "Message beyond 20 pages",
     "invalidRange": "Choose a valid range of up to 90 days.",
+    "tooManyOccurrences": "The limit for issue occurrences or commitments has been reached.",
     "reportLimit": "Too many results. Narrow your filters.",
     "exportFailed": "CSV export failed",
     "allCards": "All cards",

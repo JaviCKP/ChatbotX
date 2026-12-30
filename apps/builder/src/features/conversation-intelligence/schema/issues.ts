@@ -43,7 +43,7 @@ export const capabilitiesResource = z.object({
   canVerify: z.boolean(),
   canViewEvaluations: z.boolean(),
 })
-export const issueResource = z.object({
+const issueResource = z.object({
   id,
   title: z.string(),
   intent: z.string(),
@@ -56,7 +56,7 @@ export const issueResource = z.object({
   firstReportedAt: z.coerce.date(),
   firstResolvedAt: z.coerce.date().nullable(),
 })
-export const commitmentResource = z.object({
+const commitmentResource = z.object({
   id,
   issueId: id.nullable(),
   episodeId: id,

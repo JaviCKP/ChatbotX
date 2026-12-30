@@ -59,29 +59,33 @@ export const intelligenceReports = {
       previousFrom,
       scope: conversationMemberScope.sqlWhere(input.scope),
     })
-    if (Object.values(data).some((rows) => rows.length > 10_000)) {
+    if (!data) {
       throw intelligenceException("reportLimit")
     }
     const episodes = new Map(
       data.episodes.map((episode) => [episode.id, episode]),
     )
     const valid = new Set<string>()
-    const batch = await intelligence.sourceBatch(
-      input.workspaceId,
-      data.analyses.flatMap((row) => row.sources),
-    )
-    for (let offset = 0; offset < data.analyses.length; offset += 10) {
-      await Promise.all(
-        data.analyses.slice(offset, offset + 10).map(async (analysis) => {
-          const episode = episodes.get(analysis.episodeId)
-          if (
-            episode &&
-            (await intelligence.readSources(episode, analysis.sources, batch))
-          ) {
-            valid.add(analysis.id)
-          }
-        }),
+    // Bound the live text set separately from the report's row limit.
+    for (let start = 0; start < data.analyses.length; start += 50) {
+      const chunk = data.analyses.slice(start, start + 50)
+      const batch = await intelligence.sourceBatch(
+        input.workspaceId,
+        chunk.flatMap((row) => row.sources),
       )
+      for (let offset = 0; offset < chunk.length; offset += 10) {
+        await Promise.all(
+          chunk.slice(offset, offset + 10).map(async (analysis) => {
+            const episode = episodes.get(analysis.episodeId)
+            if (
+              episode &&
+              (await intelligence.readSources(episode, analysis.sources, batch))
+            ) {
+              valid.add(analysis.id)
+            }
+          }),
+        )
+      }
     }
     data.analyses = data.analyses.filter((analysis) => valid.has(analysis.id))
     const verifications = new Map(
@@ -154,8 +158,12 @@ export const intelligenceReports = {
     )
     data.events = data.events.filter(
       (item) =>
-        (!!item.issueId && readableIds.has(item.issueId)) ||
-        (item.type === "MERGE" &&
+        (!!item.issueId &&
+          readableIds.has(item.issueId) &&
+          (item.type !== "DETECTED" ||
+            (typeof item.payload.analysisId === "string" &&
+              valid.has(item.payload.analysisId)))) ||
+        ((item.type === "MERGE" || item.payload?.redirected === true) &&
           item.createdAt >= input.to &&
           typeof item.payload.sourceId === "string" &&
           readableIds.has(item.payload.sourceId)),
@@ -199,7 +207,7 @@ export const intelligenceReports = {
   },
   async export(input: IntelligenceReportInput) {
     const report = await this.get(input)
-    const rows: (string | number)[][] = [
+    const lines: string[] = [
       [
         "metric",
         "basis",
@@ -216,36 +224,42 @@ export const intelligenceReports = {
         "conversationId",
         "findingCode",
         "findingTitle",
-      ],
+      ]
+        .map(csvCell)
+        .join(","),
     ]
     for (const card of report.cards) {
       const values = card.rows.length
         ? card.rows
         : [{ label: "", value: card.value, series: null }]
       for (const row of values) {
-        rows.push([
-          card.id,
-          card.basis,
-          card.unit,
-          row.value === null ? "" : String(row.value),
-          row.label,
-          row.series ?? "",
-          report.from.toISOString(),
-          report.to.toISOString(),
-          report.timezone,
-          String(card.previous ?? ""),
-          card.changePercent ?? "",
-          row.contactId ?? "",
-          row.conversationId ?? "",
-          row.findingCode ?? "",
-          row.findingTitle ?? "",
-        ])
+        lines.push(
+          [
+            card.id,
+            card.basis,
+            card.unit,
+            row.value === null ? "" : String(row.value),
+            row.label,
+            row.series ?? "",
+            report.from.toISOString(),
+            report.to.toISOString(),
+            report.timezone,
+            String(card.previous ?? ""),
+            card.changePercent ?? "",
+            row.contactId ?? "",
+            row.conversationId ?? "",
+            row.findingCode ?? "",
+            row.findingTitle ?? "",
+          ]
+            .map(csvCell)
+            .join(","),
+        )
       }
     }
     return {
       filename: "conversation-intelligence.csv",
       contentType: "text/csv;charset=utf-8",
-      content: rows.map((row) => row.map(csvCell).join(",")).join("\r\n"),
+      content: lines.join("\r\n"),
     }
   },
 }

@@ -53,20 +53,9 @@ export const generateCallSummaryForCall = async (input: {
     const { generateIntelligenceCallSummary } = await import(
       "@chatbotx.io/ai/conversation-intelligence"
     )
-    const lockKey = `whatsapp-call-summary-generate:${callId}`
-    try {
-      return await distributedLock.runExclusive({
-        key: lockKey,
-        timeoutInSeconds: GENERATE_LOCK_TIMEOUT_SECONDS,
-        retryTimeoutInSeconds: 0,
-        fn: () => generateIntelligenceCallSummary(workspaceId, callId),
-      })
-    } catch (error) {
-      if (isLockAcquisitionError(error, lockKey)) {
-        throw summaryAlreadyGeneratingException()
-      }
-      throw error
-    }
+    return withGenerationLock(callId, () =>
+      generateIntelligenceCallSummary(workspaceId, callId),
+    )
   }
   const transcriptText =
     await whatsappCallTranscriptService.getTranscriptTextForCall({
@@ -84,26 +73,32 @@ export const generateCallSummaryForCall = async (input: {
   const provider =
     input.provider ?? (await resolveOnlyConnectedProvider(workspaceId))
 
+  return withGenerationLock(callId, async () => {
+    const aiSummary = await summarize({
+      workspaceId,
+      provider,
+      transcriptText,
+    })
+    await whatsappCallSummaryService.attachSummary({
+      callId,
+      workspaceId,
+      aiSummary,
+      provider,
+    })
+    return aiSummary
+  })
+}
+async function withGenerationLock(
+  callId: string,
+  fn: () => Promise<WhatsappCallAiSummary>,
+) {
   const lockKey = `whatsapp-call-summary-generate:${callId}`
   try {
     return await distributedLock.runExclusive({
       key: lockKey,
       timeoutInSeconds: GENERATE_LOCK_TIMEOUT_SECONDS,
       retryTimeoutInSeconds: 0,
-      fn: async () => {
-        const aiSummary = await summarize({
-          workspaceId,
-          provider,
-          transcriptText,
-        })
-        await whatsappCallSummaryService.attachSummary({
-          callId,
-          workspaceId,
-          aiSummary,
-          provider,
-        })
-        return aiSummary
-      },
+      fn,
     })
   } catch (error) {
     if (isLockAcquisitionError(error, lockKey)) {

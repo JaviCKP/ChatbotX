@@ -1,3 +1,4 @@
+import { conversationIntelligenceService } from "@chatbotx.io/business"
 import { isAiPlatformError } from "@chatbotx.io/business/ai-platform/client"
 import { runWithWebhookExecutionContext } from "@chatbotx.io/events/context"
 import {
@@ -91,6 +92,9 @@ function startAIAgentWorker() {
       const jobData = aiJobDataSchema.parse(job.data)
       const workspaceId = await resolveWorkspaceId(jobData.data)
       if (await isBlockedWorkspace(workspaceId)) {
+        if (jobData.type === AIJobAction.analyzeConversation) {
+          await conversationIntelligenceService.deferBlocked(jobData.data)
+        }
         return
       }
 

@@ -48,6 +48,9 @@ test("expired lease sweep includes missing leases independently of the attempt b
   expect(expired.sql).toContain("<= now()")
   expect(expired.params).toEqual(expect.arrayContaining(["running", 100]))
   expect(repo.due().toSQL().sql).toContain('"attempts" < 3')
+  expect(repo.due().toSQL().sql).toContain(
+    'row_number() over (partition by "ConversationEpisode"."workspaceId"',
+  )
   const point = repo.episodeAt("1", "2", 3, new Date()).toSQL()
   expect(point.params).toEqual(expect.arrayContaining(["1", "2", 3]))
   expect(point.sql).toContain('order by "ConversationEpisode"."startedAt" desc')

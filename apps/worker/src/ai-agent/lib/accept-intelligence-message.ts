@@ -1,24 +1,12 @@
-import {
-  conversationIntelligenceService,
-  messageService,
-} from "@chatbotx.io/business"
+import { conversationIntelligenceService } from "@chatbotx.io/business"
 import type { MessageModel } from "@chatbotx.io/database/types"
 import { enqueueConversationIntelligence } from "@chatbotx.io/worker-config"
 import { logger } from "../../lib/logger"
 
 /** Never retry a delivered send because analysis bookkeeping failed. */
-export async function acceptIntelligenceMessage(
-  message: MessageModel,
-  stamp = false,
-) {
+export async function acceptIntelligenceMessage(message: MessageModel) {
   try {
-    const stored = stamp
-      ? await messageService.stampIntelligenceAcceptance(message, new Date())
-      : message
-    if (!stored) {
-      return
-    }
-    const job = await conversationIntelligenceService.accept(stored)
+    const job = await conversationIntelligenceService.accept(message)
     if (job) {
       await enqueueConversationIntelligence(job)
     }

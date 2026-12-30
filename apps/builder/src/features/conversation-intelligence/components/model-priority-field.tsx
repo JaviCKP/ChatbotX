@@ -1,5 +1,8 @@
 "use client"
-import type { AIAgentModelConfig } from "@chatbotx.io/database/partials"
+import {
+  type AIAgentModelConfig,
+  intelligenceModelKey as keyOf,
+} from "@chatbotx.io/database/partials"
 import { Input } from "@chatbotx.io/ui/components/ui/input"
 import {
   Select,
@@ -12,12 +15,6 @@ import { useTranslations } from "next-intl"
 import { getAiProviderLabelKey } from "@/features/ai-agents/lib/ai-provider-label"
 import type { IntelligenceModelCatalog } from "../schema/resource"
 
-const keyOf = (model: AIAgentModelConfig) => {
-  if ("integrationId" in model) {
-    return `openaiCompatible-${model.integrationId}`
-  }
-  return "kind" in model ? model.kind : model.provider
-}
 export function connectedIntelligenceModels(
   catalog: IntelligenceModelCatalog,
   saved: AIAgentModelConfig[],

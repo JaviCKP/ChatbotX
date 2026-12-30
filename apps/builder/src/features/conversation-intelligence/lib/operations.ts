@@ -23,7 +23,7 @@ export type IntelligenceCaller = MemberScopeContext & {
 }
 export const canManageIntelligence = (caller: IntelligenceCaller) =>
   !caller.member || canManageTranslation(caller.member)
-export function assertManageIntelligence(caller: IntelligenceCaller) {
+function assertManageIntelligence(caller: IntelligenceCaller) {
   if (!canManageIntelligence(caller)) {
     throw intelligenceException("forbidden", 403)
   }
@@ -84,6 +84,9 @@ export async function updateIntelligenceSettings(
       }
     }
   }
+  if (normalized.orderedModels.length > 20) {
+    throw intelligenceException("invalidOutput")
+  }
   await conversationIntelligenceService.updateSettings(
     caller.workspace.id,
     normalized,
@@ -133,20 +136,13 @@ export async function requestIntelligence(
     conversationId: input.id,
     scope: await conversationScopeForCaller(caller),
     actor: manualActor(caller),
-    assertModelReady: async () => {
+    assertModelReady: async (orderedModels) => {
       const { effectiveIntelligenceModels } = await import(
         "@chatbotx.io/ai/conversation-intelligence"
       )
-      const settings = await conversationIntelligenceService.getSettings(
-        caller.workspace.id,
-      )
       if (
-        !(
-          await effectiveIntelligenceModels(
-            caller.workspace.id,
-            settings?.orderedModels ?? [],
-          )
-        ).length
+        !(await effectiveIntelligenceModels(caller.workspace.id, orderedModels))
+          .length
       ) {
         throw intelligenceException("modelUnavailable")
       }

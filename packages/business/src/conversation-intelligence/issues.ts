@@ -8,6 +8,7 @@ import type {
   CustomerCommitmentModel,
   CustomerIssueModel,
 } from "@chatbotx.io/database/types"
+import { isSameJsonValue } from "../audit/diff"
 import { notFoundException } from "../errors"
 import { intelligenceIssuesEnabled } from "./capabilities"
 import { aggregateIssueOccurrences } from "./issue-outcome"
@@ -28,19 +29,6 @@ const bounded = <T>(rows: T[]) => {
   }
   return rows
 }
-export function canonicalCommand(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map(canonicalCommand).join(",")}]`
-  }
-  if (value && typeof value === "object") {
-    return `{${Object.entries(value)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, item]) => `${JSON.stringify(key)}:${canonicalCommand(item)}`)
-      .join(",")}}`
-  }
-  return JSON.stringify(value) ?? "null"
-}
-
 class CustomerIssueService {
   private enabled() {
     if (!intelligenceIssuesEnabled()) {
@@ -311,7 +299,7 @@ class CustomerIssueService {
     tx: Transaction,
   ) {
     const occurrences = bounded(
-      await repository.occurrences(workspaceId, issue.id, tx),
+      await repository.outcomeSources(workspaceId, issue.id, tx),
     )
     const { outcome, priority, state } = aggregateIssueOccurrences(occurrences)
     return repository.update(
@@ -350,8 +338,7 @@ class CustomerIssueService {
       if (previous) {
         if (
           previous.actor !== input.actor ||
-          canonicalCommand(previous.payload.request) !==
-            canonicalCommand(request) ||
+          !isSameJsonValue(previous.payload.request, request) ||
           previous.payload.conversationId !== input.conversationId
         ) {
           throw intelligenceException("conflict", 409)
@@ -406,6 +393,7 @@ class CustomerIssueService {
         throw intelligenceException("conflict", 409)
       }
       let resultId = source.issue.id
+      let redirected = false
       if (request.command === "CORRECT" || request.command === "REOPEN") {
         let outcome = request.outcome ?? source.issue.outcome
         if (
@@ -433,7 +421,9 @@ class CustomerIssueService {
           tx,
         )
       } else {
-        resultId = await this.move(input, request, source, tx)
+        const move = await this.move(input, request, source, tx)
+        resultId = move.id
+        redirected = move.redirected
       }
       const resultingIssue = await repository.get(
         input.workspaceId,
@@ -452,6 +442,7 @@ class CustomerIssueService {
             request,
             conversationId: input.conversationId,
             sourceId: source.issue.id,
+            redirected,
             outcome: resultingIssue?.outcome,
             ...(request.command === "CORRECT"
               ? {
@@ -497,7 +488,7 @@ class CustomerIssueService {
         { version: source.issue.version + 1 },
         tx,
       )
-      return source.issue.id
+      return { id: source.issue.id, redirected: false }
     }
     let ids = request.occurrenceIds
     if (request.command === "MERGE") {
@@ -516,40 +507,33 @@ class CustomerIssueService {
       }
       ids = [occurrence.id]
     }
-    if (
-      !ids.length ||
-      ids.some((id) => !source.occurrences.some((item) => item.id === id))
-    ) {
+    const selectedIds = new Set(ids)
+    const selected = source.occurrences.filter((item) =>
+      selectedIds.has(item.id),
+    )
+    if (!selected.length || selected.length !== selectedIds.size) {
       throw intelligenceException("invalidOutput")
     }
-    const selected = source.occurrences.filter((item) => ids.includes(item.id))
+    const all = selected.length === source.occurrences.length
+    const commitmentIds = new Set(request.commitmentIds)
     const commitments =
       request.command === "MERGE"
         ? source.commitments
-        : source.commitments.filter((item) =>
-            request.commitmentIds.includes(item.id),
-          )
+        : source.commitments.filter((item) => commitmentIds.has(item.id))
+    const episodes = new Set(selected.map((item) => item.episodeId))
     if (
       request.command !== "MERGE" &&
-      (commitments.length !== new Set(request.commitmentIds).size ||
-        commitments.some(
-          (item) =>
-            !selected.some(
-              (occurrence) => occurrence.episodeId === item.episodeId,
-            ),
-        ))
+      (commitments.length !== commitmentIds.size ||
+        commitments.some((item) => !episodes.has(item.episodeId)))
     ) {
       throw intelligenceException("invalidOutput")
     }
-    if (
-      selected.length === source.occurrences.length &&
-      commitments.length !== source.commitments.length
-    ) {
+    if (all && commitments.length !== source.commitments.length) {
       throw intelligenceException("selectCommitments")
     }
     let target: CustomerIssueModel
     if (request.command === "SPLIT") {
-      if (!request.title || request.targetId) {
+      if (all || !request.title || request.targetId) {
         throw intelligenceException("invalidOutput")
       }
       target = await repository.insert(
@@ -589,28 +573,19 @@ class CustomerIssueService {
         throw intelligenceException("tooManyOccurrences")
       }
     }
-    for (const item of selected) {
-      await repository.updateOccurrence(
-        input.workspaceId,
-        item.id,
-        {
-          issueId: target.id,
-          proposedIssueId: null,
-          reviewVersion: item.reviewVersion + 1,
-        },
-        tx,
-      )
-    }
-    for (const item of commitments) {
-      await repository.updateCommitment(
-        input.workspaceId,
-        item.id,
-        { issueId: target.id, version: item.version + 1 },
-        tx,
-      )
+    const moved = await repository.moveSources(
+      input.workspaceId,
+      source.issue.id,
+      target.id,
+      [...selectedIds],
+      commitments.map((item) => item.id),
+      tx,
+    )
+    if (!moved) {
+      throw intelligenceException("conflict", 409)
     }
     await this.aggregate(input.workspaceId, target, tx)
-    if (request.command === "MERGE") {
+    if (all) {
       await repository.redirectAliases(
         input.workspaceId,
         source.issue.id,
@@ -630,7 +605,7 @@ class CustomerIssueService {
     } else {
       await this.aggregate(input.workspaceId, source.issue, tx)
     }
-    return target.id
+    return { id: target.id, redirected: all }
   }
 
   private async verify(

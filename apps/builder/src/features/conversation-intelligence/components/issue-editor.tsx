@@ -99,7 +99,7 @@ function IssueDraft({
   const [occurrenceIds, setOccurrences] = useState<string[]>([])
   const [commitmentIds, setCommitments] = useState<string[]>([])
   const retry = useRef<{ payload: string; operationId: string } | null>(null)
-  const invalidate = useInvalidateIntelligence()
+  const invalidate = useInvalidateIntelligence(workspaceId, conversationId)
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -118,6 +118,21 @@ function IssueDraft({
   const acceptMatch = useWatch({ control: form.control, name: "acceptMatch" })
   const referenceId = useWatch({ control: form.control, name: "referenceId" })
   const command = useWatch({ control: form.control, name: "command" })
+  const reviewId = useWatch({ control: form.control, name: "reviewId" })
+  const accepting = command === "REVIEW" && acceptMatch === "yes"
+  const proposedId = accepting
+    ? detail?.occurrences.find((item) => item.id === reviewId)?.proposedIssueId
+    : null
+  const proposed = useQuery(
+    orpc.conversationIntelligenceAPI.getIssue.queryOptions({
+      input: { workspaceId, id: conversationId, issueId: proposedId ?? "0" },
+      enabled: !!proposedId,
+    }),
+  )
+  const destination = accepting ? proposed.data?.issue : target
+  const missingProposal =
+    accepting &&
+    (!proposedId || destination?.id !== proposedId || proposed.isError)
   const latest = useQuery(
     orpc.conversationIntelligenceAPI.get.queryOptions({
       input: { workspaceId, id: conversationId },
@@ -132,6 +147,9 @@ function IssueDraft({
         target.version) ||
     (analysisId && analysisId !== latest.data?.analysis?.id)
   const submit = form.handleSubmit(async (values) => {
+    if (missingProposal) {
+      return
+    }
     setError(null)
     const needsTarget =
       values.command === "MOVE" ||
@@ -141,8 +159,8 @@ function IssueDraft({
       command: values.command,
       issueId: detail?.issue.id ?? commitment?.issueId ?? null,
       expectedVersion: commitment?.version ?? detail?.issue.version ?? 1,
-      targetId: needsTarget ? (target?.id ?? null) : null,
-      targetVersion: needsTarget ? (target?.version ?? null) : null,
+      targetId: needsTarget ? (destination?.id ?? null) : null,
+      targetVersion: needsTarget ? (destination?.version ?? null) : null,
       occurrenceIds,
       commitmentIds,
       commitmentId: commitment?.id ?? null,
@@ -262,8 +280,13 @@ function IssueDraft({
               />
             </>
           )}
-          {(["MERGE", "MOVE"].includes(command) ||
-            (command === "REVIEW" && acceptMatch === "yes")) && (
+          {accepting && proposedId && (
+            <p>
+              {t("targetIssue")} ·{" "}
+              {proposed.isError ? t("sourceUnavailable") : destination?.title}
+            </p>
+          )}
+          {["MERGE", "MOVE"].includes(command) && (
             <SelectField
               label={t("targetIssue")}
               name="targetId"
@@ -378,7 +401,10 @@ function IssueDraft({
             >
               {actions("cancel")}
             </Button>
-            <Button disabled={form.formState.isSubmitting} type="submit">
+            <Button
+              disabled={form.formState.isSubmitting || missingProposal}
+              type="submit"
+            >
               {actions("save")}
             </Button>
           </div>

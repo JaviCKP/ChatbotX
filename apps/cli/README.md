@@ -431,6 +431,8 @@ chatbotx contacts coupons list <identifier>          # List coupons issued to co
 
 Settings are workspace-wide; changing them requires `settings` scope and a full token. Enabling starts at the server activation boundary and never backfills old messages.
 
+`orderedModels` selects the model for each provider. Connected providers participate in catalog order, with AI Platform first when available. The 20-entry limit includes Platform. Each analysis has up to three attempts. Moving or accepting all occurrences redirects the source issue to the target. A split must leave at least one occurrence on the source.
+
 ```bash
 chatbotx conversation-intelligence settings
 chatbotx conversation-intelligence models

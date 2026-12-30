@@ -19625,6 +19625,7 @@
     "openSource": "Ouvrir la conversation source",
     "sourceLimit": "Message introuvable sur 20 pages",
     "invalidRange": "Choisissez une période valide de 90 jours maximum.",
+    "tooManyOccurrences": "La limite d’occurrences ou d’engagements est atteinte.",
     "reportLimit": "Trop de résultats. Affinez les filtres.",
     "exportFailed": "Échec de l’export CSV",
     "allCards": "Toutes les cartes",

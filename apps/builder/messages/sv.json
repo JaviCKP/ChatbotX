@@ -19625,6 +19625,7 @@
     "openSource": "Öppna källkonversationen",
     "sourceLimit": "Meddelandet hittades inte på 20 sidor",
     "invalidRange": "Välj en giltig period på högst 90 dagar.",
+    "tooManyOccurrences": "Gränsen för förekomster eller åtaganden har nåtts.",
     "reportLimit": "För många resultat. Begränsa filtren.",
     "exportFailed": "CSV-exporten misslyckades",
     "allCards": "Alla kort",

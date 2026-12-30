@@ -19625,6 +19625,7 @@
     "openSource": "Brongesprek openen",
     "sourceLimit": "Bericht niet gevonden op 20 pagina’s",
     "invalidRange": "Kies een geldige periode van maximaal 90 dagen.",
+    "tooManyOccurrences": "De limiet voor meldingen of toezeggingen is bereikt.",
     "reportLimit": "Te veel resultaten. Verfijn de filters.",
     "exportFailed": "CSV-export mislukt",
     "allCards": "Alle kaarten",

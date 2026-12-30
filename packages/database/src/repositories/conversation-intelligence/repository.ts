@@ -49,7 +49,7 @@ export const conversationIntelligenceRepository = {
       return run(tx)
     })
   },
-  workspace(workspaceId: string, tx: DatabaseClient) {
+  workspace(workspaceId: string, tx: DatabaseClient = db) {
     return tx.query.workspaceModel.findFirst({ where: { id: workspaceId } })
   },
   async hasActiveLease(workspaceId: string, tx: DatabaseClient) {
@@ -101,10 +101,20 @@ export const conversationIntelligenceRepository = {
         ),
       )
   },
-  sourceAvailable(workspaceId: string, inboxId: string, tx: DatabaseClient) {
+  sourceAvailable(
+    workspaceId: string,
+    inboxId: string,
+    tx: DatabaseClient = db,
+  ) {
     return tx.query.inboxModel.findFirst({
       where: { id: inboxId, workspaceId, status: "connected" },
       columns: { id: true },
+    })
+  },
+  enabled(workspaceId: string) {
+    return db.query.conversationIntelligenceSettingModel.findFirst({
+      where: { workspaceId, enabled: true },
+      columns: { enabledAt: true },
     })
   },
   async settings(workspaceId: string, tx: DatabaseClient = db) {
@@ -296,16 +306,6 @@ export const conversationIntelligenceRepository = {
       .where(eq(analysis.episodeId, episodeId))
     return Number(row?.value ?? 1)
   },
-  async deleteAnalyses(
-    workspaceId: string,
-    episodeId: string,
-    tx: DatabaseClient,
-  ) {
-    // A bounded drain; callers repeat through the scheduled reconciler.
-    await tx.execute(
-      sql`DELETE FROM ${analysis} WHERE ${analysis.id} IN (SELECT ${analysis.id} FROM ${analysis} WHERE ${analysis.workspaceId} = ${workspaceId} AND ${analysis.episodeId} = ${episodeId} LIMIT 100)`,
-    )
-  },
   recoverySettings(limit = 10) {
     return db
       .select()
@@ -376,31 +376,48 @@ export const conversationIntelligenceRepository = {
       .limit(limit)
   },
   due(limit = 100) {
-    return db
-      .select({ episode, setting })
-      .from(episode)
-      .innerJoin(setting, eq(setting.workspaceId, episode.workspaceId))
+    return (
+      db
+        .select({ episode })
+        .from(episode)
+        .innerJoin(setting, eq(setting.workspaceId, episode.workspaceId))
+        .where(
+          and(
+            eq(setting.enabled, true),
+            eq(episode.activationVersion, setting.activationVersion),
+            sql`${episode.attempts} < 3`,
+            sql`coalesce((${episode.processingSnapshot}->>'until')::timestamptz,'-infinity') <= now()`,
+            sql`(${episode.settingsVersion} <> ${setting.version} OR ${episode.dueAt} <= ${new Date()})`,
+            sql`(${episode.jobState} in ('pending', 'running') OR (${episode.jobState} = 'failed' AND ${episode.attempts} < 3))`,
+          ),
+        )
+        // Serve one due episode per workspace before returning to a busy workspace.
+        .orderBy(
+          sql`row_number() over (partition by ${episode.workspaceId} order by ${episode.dueAt}, ${episode.id})`,
+          episode.dueAt,
+          episode.id,
+        )
+        .limit(limit)
+    )
+  },
+  async deferBlocked(
+    job: Pick<
+      typeof episode.$inferSelect,
+      "workspaceId" | "sourceRevision" | "settingsVersion"
+    > & { episodeId: string },
+  ) {
+    await db
+      .update(episode)
+      .set({ dueAt: new Date(Date.now() + 15 * 60_000) })
       .where(
         and(
-          eq(setting.enabled, true),
-          eq(episode.activationVersion, setting.activationVersion),
-          sql`${episode.attempts} < 3`,
-          sql`coalesce((${episode.processingSnapshot}->>'until')::timestamptz,'-infinity') <= now()`,
-          sql`(${episode.settingsVersion} <> ${setting.version} OR ${episode.dueAt} <= ${new Date()})`,
-          sql`(${episode.jobState} in ('pending', 'running') OR (${episode.jobState} = 'failed' AND ${episode.attempts} < 3))`,
+          eq(episode.workspaceId, job.workspaceId),
+          eq(episode.id, job.episodeId),
+          eq(episode.sourceRevision, job.sourceRevision),
+          eq(episode.settingsVersion, job.settingsVersion),
+          isNull(episode.processingSnapshot),
+          sql`${episode.jobState} IN ('pending','failed') AND ${episode.dueAt} <= now()`,
         ),
       )
-      .orderBy(episode.dueAt, episode.id)
-      .limit(limit)
-  },
-  openEpisodes(workspaceId: string, tx: DatabaseClient = db) {
-    return tx
-      .select()
-      .from(episode)
-      .where(
-        and(eq(episode.workspaceId, workspaceId), isNull(episode.closedAt)),
-      )
-      .orderBy(episode.id)
-      .limit(100)
   },
 }

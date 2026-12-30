@@ -7,7 +7,9 @@ import {
   intelligenceReportCatalog,
 } from "./report-catalog"
 
-type Data = Awaited<ReturnType<typeof intelligenceReportRepository.load>>
+type Data = NonNullable<
+  Awaited<ReturnType<typeof intelligenceReportRepository.load>>
+>
 function outcomeOf(event: Data["events"][number]) {
   if (event.type === "VERIFY" || event.payload.outcomeChanged === false) {
     return null
@@ -96,7 +98,7 @@ export function calculateIntelligenceReports(
   for (const event of data.events) {
     const sourceId = event.payload.sourceId
     if (
-      event.type === "MERGE" &&
+      (event.type === "MERGE" || event.payload.redirected === true) &&
       typeof sourceId === "string" &&
       event.issueId
     ) {
@@ -110,12 +112,21 @@ export function calculateIntelligenceReports(
     ]),
   )
   const issues = data.issues.filter((issue) => !byId.get(issue.id))
+  const canonicalIds = new Map<string, string>()
   const canonical = (sourceId: string) => {
     let id = sourceId
     const visited = new Set<string>()
     while (byId.get(id) && !visited.has(id)) {
+      const known = canonicalIds.get(id)
+      if (known) {
+        id = known
+        break
+      }
       visited.add(id)
       id = byId.get(id) ?? id
+    }
+    for (const alias of visited) {
+      canonicalIds.set(alias, id)
     }
     return id
   }

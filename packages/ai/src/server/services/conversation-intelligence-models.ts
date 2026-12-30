@@ -1,16 +1,13 @@
 import { aiPlatformWorkspaceService } from "@chatbotx.io/business/ai-platform"
 import { integrationOpenaiCompatibleService } from "@chatbotx.io/business/integration-openai-compatible/service"
-import type { AIAgentModelConfig } from "@chatbotx.io/database/partials"
+import {
+  type AIAgentModelConfig,
+  intelligenceModelKey,
+} from "@chatbotx.io/database/partials"
 import { aiChatProviders } from "../../models/registry"
 import { getAIIntegrationInDB } from "../factory"
 import { resolveTranslationModel } from "./translation-model"
 
-export function intelligenceModelKey(model: AIAgentModelConfig) {
-  if ("integrationId" in model) {
-    return `openaiCompatible-${model.integrationId}`
-  }
-  return "kind" in model ? model.kind : model.provider
-}
 export type IntelligenceModelOption = {
   key: string
   name: string

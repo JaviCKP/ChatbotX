@@ -8,6 +8,8 @@ import { beforeEach, expect, test, vi } from "vitest"
 
 const r = vi.hoisted(() => ({
   pruneOrphans: vi.fn(),
+  removeDetections: vi.fn(),
+  enabled: vi.fn(),
   sources: vi.fn(),
   episodesById: vi.fn(),
   analysesById: vi.fn(),
@@ -43,7 +45,10 @@ vi.mock("@chatbotx.io/database/repositories", () => ({
     ...r,
     locked: (_id: string, callback: (tx: object) => unknown) => callback({}),
   },
-  customerIssueRepository: { pruneOrphans: r.pruneOrphans },
+  customerIssueRepository: {
+    removeDetections: r.removeDetections,
+    pruneOrphans: r.pruneOrphans,
+  },
 }))
 vi.mock("../src/conversation/service", () => ({
   conversationService: { findByOrFail: r.conversation },
@@ -156,6 +161,8 @@ beforeEach(async () => {
     language: "en",
     scheduledDeletionAt: null,
   })
+  r.enabled.mockImplementation(async () => (setting.enabled ? setting : null))
+  r.removeDetections.mockResolvedValue(new Set())
   r.settings.mockImplementation(async () => setting)
   r.saveSettings.mockImplementation(async (value) =>
     Object.assign(setting, value),
@@ -181,6 +188,7 @@ beforeEach(async () => {
   r.contactInbox.mockResolvedValue({ inboxId: "8", channel: "webchat" })
   r.freeze.mockResolvedValue({ freezeReason: null })
   r.manual.mockResolvedValue(true)
+  r.checkpoint.mockResolvedValue(undefined)
   r.recoverySettings.mockResolvedValue([])
   r.due.mockResolvedValue([])
   r.expired.mockResolvedValue([])
@@ -408,14 +416,14 @@ test("preview distinguishes disabled, empty, unavailable, exhausted and reusable
   expect((await service.get(scope)).preview.charge).toBe("none")
 })
 test("source validation rejects edited, removed and cross-conversation evidence", async () => {
-  expect(await service.readSources(episode)).toHaveLength(1)
+  expect(await service.readSources(episode, episode.sources)).toHaveLength(1)
   message.text = "Edited"
-  expect(await service.readSources(episode)).toBeNull()
+  expect(await service.readSources(episode, episode.sources)).toBeNull()
   message.text = "Delivery"
   message.conversationId = "other"
-  expect(await service.readSources(episode)).toBeNull()
+  expect(await service.readSources(episode, episode.sources)).toBeNull()
   r.source.mockResolvedValue(null)
-  expect(await service.readSources(episode)).toBeNull()
+  expect(await service.readSources(episode, episode.sources)).toBeNull()
 })
 test("empty recovery scans do not create work", async () => {
   expect(await service.dueJobs()).toEqual([])
@@ -556,7 +564,15 @@ test("retention preserves analyses and checkpoint when shard lookup fails", asyn
   expect(r.deleteAnalysis).not.toHaveBeenCalled()
   expect(r.pruneOrphans).not.toHaveBeenCalled()
   expect(r.updateEpisode).not.toHaveBeenCalled()
-  expect(r.checkpoint).not.toHaveBeenCalled()
+  expect(r.checkpoint).toHaveBeenCalledWith(
+    "1",
+    setting.version,
+    expect.objectContaining({
+      retentionCursor: setting.retentionCursor,
+      reconciledAt: expect.any(Date),
+    }),
+    setting.reconciledAt,
+  )
   expect(failed).toHaveBeenCalled()
   expect(episode.latestAnalysisId).toBe("9")
 })
@@ -669,4 +685,65 @@ test("source windows deduplicate IDs and timestamp pairs before dispatching shar
   expect(r.sources).toHaveBeenCalledTimes(2)
   expect(r.sources.mock.calls[0]?.[1]).toHaveLength(500)
   expect(r.sources.mock.calls[1]?.[1]).toHaveLength(1)
+})
+
+test("an edit during initial inference schedules the refreshed revision without a new message", async () => {
+  const claimed = required(await service.claim(job()))
+  const updated = { ...message, text: "updated while running" }
+  r.sources.mockResolvedValue([updated])
+  expect(await service.finish(job(), claimed.lease, result())).toBeNull()
+  expect(episode).toMatchObject({
+    sourceRevision: 2,
+    attempts: 0,
+    jobState: "pending",
+    processingSnapshot: null,
+    latestAnalysisId: null,
+  })
+  expect(await service.context(episode)).toMatchObject([{ text: updated.text }])
+  episode.dueAt = new Date(0)
+  const next = required(await service.claim(job()))
+  expect(await service.finish(job(), next.lease, result())).toMatchObject({
+    sourceRevision: 2,
+  })
+})
+test("disabled acceptance avoids loading conversation and contact inbox", async () => {
+  setting.enabled = false
+  expect(await service.accept(liveMessage())).toBeNull()
+  expect(r.conversation).not.toHaveBeenCalled()
+  expect(r.contactInbox).not.toHaveBeenCalled()
+  expect(r.workspace).not.toHaveBeenCalled()
+})
+test("a deterministic issue limit ends this revision without another inference", async () => {
+  const claimed = required(await service.claim(job()))
+  await service.fail(job(), claimed.lease, "tooManyOccurrences")
+  expect(episode).toMatchObject({
+    jobState: "invalidated",
+    processingSnapshot: null,
+    attempts: 1,
+  })
+  expect(await service.claim(job())).toBeNull()
+})
+
+test("ten failed recovery pages rotate so the eleventh workspace can progress", async () => {
+  const workspaces = Array.from({ length: 11 }, (_, i) => ({
+    ...setting,
+    workspaceId: String(i + 1),
+    reconciledAt: null as Date | null,
+  }))
+  r.recoverySettings.mockImplementation(async () =>
+    workspaces
+      .toSorted((a, b) => Number(a.reconciledAt) - Number(b.reconciledAt))
+      .slice(0, 10),
+  )
+  r.checkpoint.mockImplementation(async (id, _, patch) =>
+    Object.assign(
+      required(workspaces.find((row) => row.workspaceId === id)),
+      patch,
+    ),
+  )
+  r.recovery.mockRejectedValue(new Error("offline"))
+  r.retentionPage.mockResolvedValue([])
+  await expect(service.reconcileStorage()).rejects.toThrow()
+  await expect(service.reconcileStorage()).rejects.toThrow()
+  expect(r.retentionPage).toHaveBeenCalledWith("11", setting.retentionCursor)
 })

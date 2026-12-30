@@ -106,11 +106,47 @@ const assertAllResolved = (
  * returns the repository filters. An id that is not in the workspace is a 422
  * on its own field, whichever workspace it belongs to.
  */
+type Snapshot = Awaited<
+  ReturnType<typeof intelligenceSnapshotRepository.candidates>
+>[number]
+async function validateSnapshots(workspaceId: string, candidates: Snapshot[]) {
+  const valid = new Map<string, Snapshot>()
+  for (let start = 0; start < candidates.length; start += 50) {
+    const chunk = candidates.slice(start, start + 50)
+    const batch = await conversationIntelligenceService.sourceBatch(
+      workspaceId,
+      chunk.flatMap((row) => row.analysis.sources),
+    )
+    for (let offset = 0; offset < chunk.length; offset += 10) {
+      const rows = await Promise.all(
+        chunk
+          .slice(offset, offset + 10)
+          .map(async (row) =>
+            (await conversationIntelligenceService.readSources(
+              row.episode,
+              row.analysis.sources,
+              batch,
+            ))
+              ? row
+              : null,
+          ),
+      )
+      for (const row of rows) {
+        if (row) {
+          valid.set(row.episode.conversationId, row)
+        }
+      }
+    }
+  }
+  return valid
+}
+
 const resolveFilters = async (
   workspaceId: string,
   request: InboxListRequestFilters,
   access: InboxListAccess,
-): Promise<InboxListFilters> => {
+  conversationIds?: readonly string[],
+) => {
   const {
     assignedIds,
     postIds,
@@ -234,10 +270,19 @@ const resolveFilters = async (
     filters.intelligencePriorities?.length ||
     filters.needsAttention
   ) {
+    if (!intelligenceIssuesEnabled()) {
+      throw validationException(
+        "intelligenceOutcomes",
+        "Intelligence filters are unavailable.",
+      )
+    }
     const candidates = await intelligenceSnapshotRepository.candidates(
       workspaceId,
       filters,
-      { scope: buildInboxListWhere(workspaceId, resolved, null, access) },
+      {
+        conversationIds: conversationIds ? [...conversationIds] : undefined,
+        scope: buildInboxListWhere(workspaceId, resolved, null, access),
+      },
     )
     if (candidates.length > 5000) {
       throw validationException(
@@ -245,30 +290,11 @@ const resolveFilters = async (
         "Narrow the intelligence filters; too many source snapshots to validate in one request.",
       )
     }
-    const ids: string[] = []
-    const batch = await conversationIntelligenceService.sourceBatch(
-      workspaceId,
-      candidates.flatMap((row) => row.analysis.sources),
-    )
-    for (let offset = 0; offset < candidates.length; offset += 10) {
-      const valid = await Promise.all(
-        candidates
-          .slice(offset, offset + 10)
-          .map(async ({ episode, analysis }) =>
-            (await conversationIntelligenceService.readSources(
-              episode,
-              analysis.sources,
-              batch,
-            ))
-              ? episode.conversationId
-              : null,
-          ),
-      )
-      ids.push(...valid.filter((id): id is string => id !== null))
-    }
-    resolved.intelligenceConversationIds = ids
+    const validated = await validateSnapshots(workspaceId, candidates)
+    resolved.intelligenceConversationIds = [...validated.keys()]
+    return { filters: resolved, validated }
   }
-  return resolved
+  return { filters: resolved, validated: null }
 }
 
 /**
@@ -295,7 +321,11 @@ export const listInboxPage = async <W extends ConversationWithConfig>(props: {
   firstCursor: InboxListCursor | null
 }> => {
   const { limit, workspaceId } = props
-  const filters = await resolveFilters(workspaceId, props.filters, props.access)
+  const { filters, validated } = await resolveFilters(
+    workspaceId,
+    props.filters,
+    props.access,
+  )
   const strategy = inboxListOrderStrategies[filters.order ?? "recentActivity"]
   const fetched = await conversationService.findManyQuery({
     where: buildInboxListWhere(
@@ -315,41 +345,32 @@ export const listInboxPage = async <W extends ConversationWithConfig>(props: {
     Pick<IntelligenceOutput, "outcome" | "priority"> & { stale: boolean }
   >()
   if (rows.length && intelligenceIssuesEnabled()) {
-    const candidates = await intelligenceSnapshotRepository.candidates(
-      workspaceId,
-      {},
-      {
-        conversationIds: rows.map((row) => row.id),
-        scope: props.access.scopeWhere,
-      },
-    )
-    const setting = candidates.length
+    const valid =
+      validated ??
+      (await validateSnapshots(
+        workspaceId,
+        await intelligenceSnapshotRepository.candidates(
+          workspaceId,
+          {},
+          {
+            conversationIds: rows.map((row) => row.id),
+            scope: props.access.scopeWhere,
+          },
+        ),
+      ))
+    const setting = valid.size
       ? await conversationIntelligenceService.getSettings(workspaceId)
       : null
-    const batch = await conversationIntelligenceService.sourceBatch(
-      workspaceId,
-      candidates.flatMap((row) => row.analysis.sources),
-    )
-    for (let offset = 0; offset < candidates.length; offset += 10) {
-      await Promise.all(
-        candidates
-          .slice(offset, offset + 10)
-          .map(async ({ episode, analysis }) => {
-            if (
-              await conversationIntelligenceService.readSources(
-                episode,
-                analysis.sources,
-                batch,
-              )
-            ) {
-              snapshots.set(episode.conversationId, {
-                outcome: analysis.output.outcome,
-                priority: analysis.output.priority,
-                stale: isStaleAnalysis(analysis, episode, setting?.version),
-              })
-            }
-          }),
-      )
+    for (const row of rows) {
+      const snapshot = valid.get(row.id)
+      if (snapshot) {
+        const { episode, analysis } = snapshot
+        snapshots.set(row.id, {
+          outcome: analysis.output.outcome,
+          priority: analysis.output.priority,
+          stale: isStaleAnalysis(analysis, episode, setting?.version),
+        })
+      }
     }
   }
   const first = rows.at(0)
@@ -384,10 +405,11 @@ export const listInboxMembership = async (props: {
   access: InboxListAccess
   conversationIds: readonly string[]
 }): Promise<InboxMembershipRow[]> => {
-  const filters = await resolveFilters(
+  const { filters } = await resolveFilters(
     props.workspaceId,
     props.filters,
     props.access,
+    props.conversationIds,
   )
   return await conversationService.findSortKeysQuery({
     where: buildInboxMembershipWhere(

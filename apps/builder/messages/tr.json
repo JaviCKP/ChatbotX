@@ -19625,6 +19625,7 @@
     "openSource": "Kaynak konuşmayı aç",
     "sourceLimit": "Mesaj 20 sayfada bulunamadı",
     "invalidRange": "En fazla 90 günlük geçerli bir aralık seçin.",
+    "tooManyOccurrences": "Sorun kaydı veya taahhüt sınırına ulaşıldı.",
     "reportLimit": "Çok fazla sonuç var. Filtreleri daraltın.",
     "exportFailed": "CSV dışa aktarılamadı",
     "allCards": "Tüm kartlar",

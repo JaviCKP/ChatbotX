@@ -40,6 +40,17 @@ export async function handleAnalyzeConversation(
         | "quotaExceeded"
         | "modelUnavailable"
         | "providerError" = "providerError"
+      if (
+        err instanceof ChatbotXException &&
+        err.data?.reason === "tooManyOccurrences"
+      ) {
+        await conversationIntelligenceService.fail(
+          data,
+          claim.lease,
+          "tooManyOccurrences",
+        )
+        return
+      }
       if (isAiPlatformError(err) && err.reason === "creditsExhausted") {
         reason = "quotaExceeded"
       }

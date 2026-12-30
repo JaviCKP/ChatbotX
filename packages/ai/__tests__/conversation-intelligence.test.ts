@@ -153,7 +153,13 @@ describe("conversation intelligence model policy", () => {
         origin: "automatic" as const,
         language: "vi",
       },
-      messages: [{ text: "Help", sender: "contact" }],
+      messages: [
+        {
+          text: "Help",
+          sender: "contact",
+          source: { id: "42", hash: "internal" },
+        },
+      ],
     }
     await generateConversationAnalysis(input)
     expect(mocks.resolve).toHaveBeenCalledWith(
@@ -161,6 +167,9 @@ describe("conversation intelligence model policy", () => {
         modelConfig: expect.objectContaining({ integrationId: "12" }),
       }),
     )
+    expect(JSON.parse(mocks.generate.mock.calls[0]?.[0].prompt)).toEqual([
+      { ref: "m1", text: "Help", sender: "contact" },
+    ])
     expect(mocks.generate).toHaveBeenCalledWith(
       expect.objectContaining({
         maxRetries: 0,

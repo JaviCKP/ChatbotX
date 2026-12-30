@@ -19625,6 +19625,7 @@
     "openSource": "Abrir conversación de origen",
     "sourceLimit": "Mensaje no encontrado en 20 páginas",
     "invalidRange": "Elige un intervalo válido de hasta 90 días.",
+    "tooManyOccurrences": "Se alcanzó el límite de incidencias o compromisos.",
     "reportLimit": "Demasiados resultados. Acota los filtros.",
     "exportFailed": "Error al exportar CSV",
     "allCards": "Todas las tarjetas",

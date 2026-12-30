@@ -19625,6 +19625,7 @@
     "openSource": "元の会話を開く",
     "sourceLimit": "20ページ以内にメッセージが見つかりません",
     "invalidRange": "90日以内の有効な期間を選択してください。",
+    "tooManyOccurrences": "問題の発生件数または約束の件数が上限に達しました。",
     "reportLimit": "結果が多すぎます。条件を絞ってください。",
     "exportFailed": "CSVの出力に失敗しました",
     "allCards": "すべてのカード",

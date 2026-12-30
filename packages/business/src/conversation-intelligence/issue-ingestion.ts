@@ -1,12 +1,20 @@
 import type { Transaction } from "@chatbotx.io/database/client"
-import type { IntelligenceDetails } from "@chatbotx.io/database/partials"
+import {
+  type IntelligenceDetails,
+  issueCommand,
+} from "@chatbotx.io/database/partials"
 import { customerIssueRepository as repository } from "@chatbotx.io/database/repositories"
 import type {
   ConversationAnalysisModel,
   ConversationEpisodeModel,
 } from "@chatbotx.io/database/types"
 import { intelligenceException } from "./exception"
-import { matchCustomerIssue, normalizeIssueKey } from "./issue-matching"
+import {
+  issueIdentity,
+  legacyIssueKey,
+  matchCustomerIssue,
+  normalizeIssueKey,
+} from "./issue-matching"
 import { aggregateIssueOccurrences } from "./issue-outcome"
 
 /** Called inside the analysis commit transaction; no provider calls or independent commit. */
@@ -46,7 +54,7 @@ export async function ingestIntelligenceIssues(
     const businessKey = issue.businessKey
       ? normalizeIssueKey(issue.businessKey)
       : null
-    const identity = businessKey ? `${intent}:${businessKey}` : key
+    const identity = issueIdentity(issue)
     const normalized = { ...issue, key, intent, businessKey }
     const previous = issues.get(identity)
     if (
@@ -61,14 +69,23 @@ export async function ingestIntelligenceIssues(
     issues.set(identity, normalized)
   }
   const issueIds = new Map<string, string>()
-  const touched = new Set<string>()
+  const touched = new Map<string, number>()
   for (const [candidateKey, candidate] of issues) {
-    const existing = await repository.episodeOccurrence(
+    // Old episodes used an unescaped delimiter. Only reuse such a row if its
+    // original analysis confirms the identity, including after a manual move.
+    const legacyKey = legacyIssueKey(candidate)
+    const stored = await repository.episodeOccurrence(
       workspaceId,
       episode.id,
       candidateKey,
+      legacyKey,
       tx,
     )
+    const existing =
+      stored?.candidateKey === legacyKey &&
+      !stored.legacyIssues?.some((item) => issueIdentity(item) === candidateKey)
+        ? null
+        : stored
     if (existing) {
       if (existing.analysisId === analysis.id) {
         issueIds.set(candidateKey, existing.issueId)
@@ -79,6 +96,7 @@ export async function ingestIntelligenceIssues(
         existing.id,
         {
           analysisId: analysis.id,
+          candidateKey,
           refs: candidate.refs,
           outcome: candidate.outcome,
           priority: candidate.priority,
@@ -86,20 +104,10 @@ export async function ingestIntelligenceIssues(
         tx,
       )
       const issue = await repository.get(workspaceId, existing.issueId, tx)
-      if (issue) {
-        await repository.update(
-          workspaceId,
-          issue.id,
-          {
-            version: issue.version + 1,
-            outcome: candidate.outcome,
-            priority: candidate.priority,
-            state: candidate.outcome === "RESOLVED" ? "CLOSED" : "OPEN",
-          },
-          tx,
-        )
+      if (!issue) {
+        throw intelligenceException("invalidOutput")
       }
-      touched.add(existing.issueId)
+      touched.set(issue.id, (touched.get(issue.id) ?? issue.version) + 1)
       issueIds.set(candidateKey, existing.issueId)
       continue
     }
@@ -109,6 +117,7 @@ export async function ingestIntelligenceIssues(
       episode.contactId,
       episode.inboxId,
       intent,
+      candidate.businessKey,
       tx,
     )
     const matching = matchCustomerIssue(candidate, matches)
@@ -142,20 +151,8 @@ export async function ingestIntelligenceIssues(
         },
         tx,
       ))
-    if (matching.match) {
-      await repository.update(
-        workspaceId,
-        issue.id,
-        {
-          version: issue.version + 1,
-          outcome: candidate.outcome,
-          priority: candidate.priority,
-          state: candidate.outcome === "RESOLVED" ? "CLOSED" : "OPEN",
-        },
-        tx,
-      )
-    }
-    touched.add(issue.id)
+    const version = touched.get(issue.id) ?? issue.version
+    touched.set(issue.id, matching.match ? version + 1 : version)
     issueIds.set(candidateKey, issue.id)
     await repository.insertOccurrence(
       {
@@ -173,11 +170,11 @@ export async function ingestIntelligenceIssues(
       tx,
     )
   }
-  for (const id of touched) {
+  for (const [id, version] of touched) {
     const issue = await repository.get(workspaceId, id, tx)
-    const occurrences = await repository.occurrences(workspaceId, id, tx)
+    const occurrences = await repository.outcomeSources(workspaceId, id, tx)
     if (occurrences.length > 500) {
-      throw new Error("Issue occurrence limit exceeded")
+      throw intelligenceException("tooManyOccurrences")
     }
     if (!issue) {
       throw new Error("Issue missing during analysis transaction")
@@ -188,6 +185,7 @@ export async function ingestIntelligenceIssues(
       id,
       {
         ...aggregate,
+        version,
         firstResolvedAt:
           issue.firstResolvedAt ??
           (aggregate.outcome === "RESOLVED" ? analysis.analyzedAt : null),
@@ -247,9 +245,7 @@ export async function ingestIntelligenceIssues(
         episodeId: episode.id,
         analysisId: analysis.id,
         issueId: candidate.issueKey
-          ? (issueIds.get(
-              identityKeys.get(candidate.issueKey) ?? candidate.issueKey,
-            ) ?? null)
+          ? (issueIds.get(identityKeys.get(candidate.issueKey) ?? "") ?? null)
           : null,
         candidateKey,
         description: candidate.description,
@@ -262,4 +258,48 @@ export async function ingestIntelligenceIssues(
       tx,
     )
   }
+}
+
+// Called after the analysis FK cascades and before releasing the workspace lock.
+export async function restoreRetainedIssue(
+  workspaceId: string,
+  issueId: string,
+  tx: Transaction,
+) {
+  const issue = await repository.get(workspaceId, issueId, tx)
+  if (!issue || issue.canonicalId) {
+    return
+  }
+  const occurrences = await repository.outcomeSources(workspaceId, issueId, tx)
+  if (occurrences.length > 500) {
+    throw intelligenceException("tooManyOccurrences")
+  }
+  const aggregate = aggregateIssueOccurrences(occurrences)
+  const { firstResolvedAt, corrections } = await repository.retainedHistory(
+    workspaceId,
+    issueId,
+    tx,
+  )
+  for (const event of corrections.sort((a, b) =>
+    BigInt(a.id) < BigInt(b.id) ? -1 : 1,
+  )) {
+    const request = issueCommand.parse(event.payload.request)
+    if (event.type === "REOPEN") {
+      aggregate.state = "OPEN"
+      aggregate.outcome =
+        request.outcome && request.outcome !== "RESOLVED"
+          ? request.outcome
+          : "WAITING_BUSINESS"
+    } else {
+      aggregate.state = request.state ?? aggregate.state
+      aggregate.outcome = request.outcome ?? aggregate.outcome
+    }
+    aggregate.priority = request.priority ?? aggregate.priority
+  }
+  await repository.update(
+    workspaceId,
+    issueId,
+    { ...aggregate, firstResolvedAt, version: issue.version + 1 },
+    tx,
+  )
 }

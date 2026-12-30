@@ -93,9 +93,10 @@ export async function generateConversationAnalysis(input: {
           `Intent examples: ${JSON.stringify(input.setting.intents.length ? input.setting.intents : CI_DEFAULT_INTENTS)}`,
         ].join("\n"),
         prompt: JSON.stringify(
-          input.messages.map((message, index) => ({
+          input.messages.map(({ text, sender }, index) => ({
             ref: `m${index + 1}`,
-            ...message,
+            text,
+            sender,
           })),
         ),
       })

@@ -19,6 +19,6 @@ export const intelligenceErrors = {
     status: 422,
     data: z.object({ reason: z.string() }),
     message:
-      "Request refused; data.reason identifies disabled, conflict, forbidden, unavailable model/source, quota, recovery state, invalidRange, reportLimit or selectCommitments.",
+      "Request refused; data.reason identifies disabled, conflict, forbidden, unavailable model/source, quota, recovery state, invalidRange, reportLimit, tooManyOccurrences or selectCommitments.",
   },
 }

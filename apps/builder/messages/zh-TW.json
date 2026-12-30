@@ -19625,6 +19625,7 @@
     "openSource": "開啟來源對話",
     "sourceLimit": "在20頁內找不到訊息",
     "invalidRange": "請選擇不超過90天的有效日期範圍。",
+    "tooManyOccurrences": "問題出現次數或承諾數量已達上限。",
     "reportLimit": "結果過多，請縮小篩選範圍。",
     "exportFailed": "匯出CSV失敗",
     "allCards": "所有卡片",

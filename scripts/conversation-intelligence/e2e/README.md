@@ -50,25 +50,7 @@ PA02/PA03 là assertions bình thường: khi sản phẩm chưa sửa, script t
 
 ## Trạng thái phiên bản mở rộng
 
-Phase 3–5 đã có script API và browser; **chưa chạy runtime DB/browser**, không kế thừa kết quả pass của runner cũ bên dưới. Preflight chỉ kiểm tra công cụ. Runner bật `CONVERSATION_INTELLIGENCE_ISSUES=true`, tái tạo baseline rỗng rồi replay năm migration liên quan; không chứng nhận toàn bộ chuỗi migration lịch sử.
-
-## Kiểm chứng Phase 1–2 trước khi mở rộng ngày 28/12/2026
-
-Lượt backend riêng trước khi tăng RAM: **13 passed, 3 failed, browser not-run**. Báo cáo: `test-results/conversation-intelligence/2026-12-28T06-28-19.175Z/report.json`. Ba lỗi sản phẩm còn giữ nguyên:
-
-- GET intelligence sau completed trả 500: DTO `analysis.sources` từ chối `hash`/`acceptedAt` mà service trả về. Runner ghi từng path/schema issue; không bỏ output validation.
-- PA02: Save không thay đổi vẫn tăng version.
-- PA03: reuse sau ngắt provider trả 422 thay vì trả kết quả đã có.
-
-Lượt đầy đủ `2026-12-28T06-22-43.433Z` dừng trước browser do Next.js chạm cgroup 4 GB (`oom-kill`). Sau khi người dùng cho phép tăng RAM, lượt `2026-12-28T06-41-21.540Z` khởi động ở 10 GB/heap 5120 MB rồi được nâng riêng cgroup lên 12 GB; report giữ cấu hình khởi động, `runtime-limits.json` ghi override. Lượt `2026-12-28T06-55-39.810Z` dùng 12 GB/heap 6144 MB từ đầu và chạy hết browser; sửa các timeout cold compile/điều hướng và selector dialog được kiểm lại ở lượt cuối bên dưới. Không tăng RAM tự động.
-
-**Lượt cuối 12 GB:** `test-results/conversation-intelligence/2026-12-28T07-02-50.576Z/report.json`: **18 passed, 4 failed**, exit 1; backend/migration 13 pass + 3 fail, browser 5 pass + 1 fail. Heap Next 6144 MB, swap 0, CPU 200%; chạy hết không OOM. Snapshot cgroup gần cuối ghi peak khoảng 8,2 GiB và `oom_kill=0` trong `runtime-limits.json` (không phải phép đo peak sau cleanup).
-
-Browser đã xác nhận General entry, Settings/General active, Back to General, Save luôn hiện, 20 defaults, provider cố định, lưu/mở lại/hủy, conflict giữ draft, Settings/Inbox desktop 1440 và mobile 390 không tràn ngang, tin mẫu hiện trong Inbox, không uncaught browser exceptions. Preview/Cancel không gọi model; confirm hiện queued nhưng đọc completed trả 500 do lỗi DTO nêu trên, nên **chưa đạt luồng hiển thị summary/source**. Đây là lỗi sản phẩm, không skip assertion. Mobile chỉ kiểm bố cục Settings/Inbox và tin mẫu, chưa kiểm toàn bộ Insights trên mobile.
-
-Đã lưu `settings-{1440,390}.png`, `inbox-{1440,390}.png`, `failure-20.png` và `browser-trace.zip`. Cleanup đã xác nhận không còn container test hay scope runner; credential fixture đã xóa. Lượt này sửa giới hạn RAM và script test, **chưa sửa ba lỗi runtime sản phẩm**.
-
-Lint riêng 9 file JavaScript, `node --check` và `bash -n` đạt. `pnpm lint` đạt agent-instructions/invariants, i18n và database schema gate, nhưng bước Biome toàn repo báo 282 lỗi/3 warning từ working tree có sẵn ngoài thay đổi này (ví dụ `apps/worker/package.json`, `docs/prototypes/ai-credit-usage/styles.css`). Không sửa các file đó. Lượt này chỉ thêm script/docs; chưa chạy lại typecheck/coverage hay toàn bộ public spec/CLI/MCP gates của phần sản phẩm.
+Phase 3–5 đã có script API và browser; **chưa chạy runtime DB/browser**, cần xác nhận bằng báo cáo của từng lượt chạy. Preflight chỉ kiểm tra công cụ. Runner bật `CONVERSATION_INTELLIGENCE_ISSUES=true`, tái tạo baseline rỗng rồi replay năm migration liên quan; không chứng nhận toàn bộ chuỗi migration lịch sử.
 
 ## Artifacts và chẩn đoán
 
@@ -84,7 +66,7 @@ Thư mục artifacts chỉ owner đọc được. Trace có thể chứa session
 
 - Đây là ingress **sau persist**, không giả lập webhook của mọi kênh. Không gửi tin cho khách.
 - Kiểm thời hạn idle thật rồi đưa `dueAt` về hiện tại trong DB fixture để chạy nhanh; không chờ hết 5 phút theo đồng hồ.
-- Export schema hiện tại, bỏ riêng 3 bảng CI và cột call generation trên DB **rỗng**, rồi replay 3 migration. Không chứng nhận toàn bộ lịch sử migration hay nâng cấp DB đã có dữ liệu.
+- Export schema hiện tại, bỏ riêng 7 bảng CI và cột call generation trên DB **rỗng**, rồi replay 5 migration. Không chứng nhận toàn bộ lịch sử migration hay nâng cấp DB đã có dữ liệu.
 - Chỉ dùng hai kết nối OpenAI-compatible giả; không chứng nhận từng vendor, ledger/quota AI Platform, lease crash recovery, retention/purge toàn bộ, permission UI theo assignment hay mọi trạng thái lỗi UI.
 - HTTP host backend dùng nguyên feature router/oRPC middleware; không bao gồm Next proxy, cookie/session hay đăng ký toàn bộ publicRouter. Browser dùng Next.js thật.
 - Không thay thế lint/typecheck/Vitest/coverage, i18n, public spec/CLI/MCP gates. Không coi toàn bộ Phase 1–2 đã hoàn tất chỉ vì runner này pass.

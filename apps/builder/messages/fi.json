@@ -19625,6 +19625,7 @@
     "openSource": "Avaa lähdekeskustelu",
     "sourceLimit": "Viestiä ei löytynyt 20 sivulta",
     "invalidRange": "Valitse enintään 90 päivän kelvollinen jakso.",
+    "tooManyOccurrences": "Tapausten tai sitoumusten enimmäismäärä on saavutettu.",
     "reportLimit": "Liikaa tuloksia. Rajaa hakua.",
     "exportFailed": "CSV-vienti epäonnistui",
     "allCards": "Kaikki kortit",

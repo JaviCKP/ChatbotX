@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   load: vi.fn(),
+  batch: vi.fn(),
   sources: vi.fn(),
   workspace: vi.fn(),
   enabled: vi.fn(),
@@ -20,7 +21,7 @@ vi.mock("../src/conversation-intelligence/capabilities", () => ({
 }))
 vi.mock("../src/conversation-intelligence/service", () => ({
   conversationIntelligenceService: {
-    sourceBatch: vi.fn(),
+    sourceBatch: mocks.batch,
     readSources: mocks.sources,
   },
   intelligenceException: (reason: string) => new Error(reason),
@@ -61,7 +62,7 @@ test("feature gate, invalid range, missing workspace and bounded overflow fail e
   mocks.workspace.mockResolvedValue(null)
   await expect(intelligenceReports.get(input)).rejects.toThrow("forbidden")
   mocks.workspace.mockResolvedValue({ timezone: "UTC" })
-  mocks.load.mockResolvedValue({ episodes: new Array(10_001).fill({}) })
+  mocks.load.mockResolvedValue(null)
   await expect(intelligenceReports.get(input)).rejects.toThrow("reportLimit")
 })
 test("empty report has 26 cards, equal previous duration and no misleading current comparison", async () => {
@@ -318,4 +319,81 @@ test("relative changes use a nonzero previous period, never the current snapshot
   })
   expect(byId.get("I1")?.changePercent).toBeNull()
   expect(byId.get("O1")?.changePercent).toBeNull()
+})
+
+test("deleted detections cannot contribute to a surviving issue or CSV", async () => {
+  const data = {
+    episodes: [{ id: "2", conversationId: "3", startedAt: input.from }],
+    analyses: [
+      {
+        id: "4",
+        episodeId: "2",
+        sources: [],
+        analyzedAt: input.from,
+        versionNo: 1,
+        output: { outcome: "WAITING_BUSINESS" },
+      },
+    ],
+    issues: [
+      {
+        id: "5",
+        state: "OPEN",
+        outcome: "WAITING_BUSINESS",
+        firstReportedAt: input.from,
+        priority: "HIGH",
+        intent: "delivery",
+      },
+    ],
+    occurrences: [{ issueId: "5", analysisId: "4" }],
+    commitments: [],
+    events: [
+      {
+        id: "6",
+        type: "DETECTED",
+        issueId: "5",
+        createdAt: input.from,
+        payload: { analysisId: "4", outcome: "WAITING_BUSINESS" },
+      },
+      {
+        id: "7",
+        type: "DETECTED",
+        issueId: "5",
+        createdAt: input.from,
+        payload: { analysisId: "99", outcome: "RESOLVED" },
+      },
+    ],
+  }
+  mocks.load.mockImplementation(async () => structuredClone(data))
+  const report = await intelligenceReports.get(input)
+  expect(report.cards.find((card) => card.id === "I1")?.value).toBe(1)
+  for (const id of ["O2", "O3", "I6"]) {
+    expect(report.cards.find((card) => card.id === id)?.value).toBe(0)
+  }
+  expect((await intelligenceReports.export(input)).content).toContain(
+    '"O3","period","count","0"',
+  )
+})
+
+test("processes source windows independently of report length", async () => {
+  const rows = Array.from({ length: 101 }, (_, i) => ({
+    id: String(i),
+    episodeId: "2",
+    sources: [{ id: String(i) }],
+    analyzedAt: input.from,
+    versionNo: i,
+    output: { outcome: "UNKNOWN" },
+  }))
+  mocks.load.mockResolvedValue({
+    episodes: [{ id: "2", startedAt: input.from, conversationId: "3" }],
+    analyses: rows,
+    issues: [],
+    events: [],
+    commitments: [],
+    occurrences: [],
+  })
+  await intelligenceReports.get(input)
+  expect(mocks.batch.mock.calls.map((call) => call[1].length)).toEqual([
+    50, 50, 1,
+  ])
+  expect(mocks.sources).toHaveBeenCalledTimes(101)
 })

@@ -9,7 +9,7 @@ import {
 import { whatsappCallAiSummarySchema } from "@chatbotx.io/database/partials"
 import { zodBigintAsString } from "@chatbotx.io/utils"
 import { z } from "zod"
-import { intelligenceErrors } from "@/features/conversation-intelligence/api/public"
+import { intelligenceErrors } from "@/features/conversation-intelligence/schema/errors"
 import { assertCanReadCallArtifactOrThrow } from "@/features/integration-whatsapp/calling/actions/assert-call-access"
 import {
   possibleErrorsOnFindingResource,
