@@ -1,4 +1,7 @@
-import type { IntelligenceDetails } from "@chatbotx.io/database/partials"
+import {
+  commitmentCandidate,
+  type IntelligenceDetails,
+} from "@chatbotx.io/database/partials"
 import type {
   ConversationAnalysisModel,
   ConversationEpisodeModel,
@@ -21,6 +24,7 @@ const repo = vi.hoisted(() => ({
   insertCommitment: vi.fn(),
   updateCommitment: vi.fn(),
   outcomeSources: vi.fn(),
+  knownIssues: vi.fn(),
 }))
 vi.mock("@chatbotx.io/database/repositories", () => ({
   customerIssueRepository: repo,
@@ -28,6 +32,7 @@ vi.mock("@chatbotx.io/database/repositories", () => ({
 
 import {
   ingestIntelligenceIssues,
+  knownEpisodeFindings,
   restoreRetainedIssue,
 } from "../src/conversation-intelligence/issue-ingestion"
 
@@ -65,12 +70,20 @@ const details = (
   evaluations: [],
   ...patch,
 })
-const occurrence = (id: string, key: string, outcome: string) =>
+const occurrence = (
+  id: string,
+  key: string,
+  outcome: string,
+  patch: Partial<CustomerIssueOccurrenceModel> = {},
+) =>
   ({
     id,
+    episodeId: "10",
+    analysisId: "20",
     candidateKey: key,
     outcome,
     priority: "HIGH",
+    ...patch,
   }) as CustomerIssueOccurrenceModel
 beforeEach(() => {
   vi.resetAllMocks()
@@ -82,14 +95,19 @@ beforeEach(() => {
   repo.outcomeSources.mockResolvedValue([
     occurrence("40", "delivery:order-1", "WAITING_BUSINESS"),
   ])
+  repo.retainedHistory.mockResolvedValue({
+    firstResolvedAt: null,
+    corrections: [],
+  })
 })
 test("ingests explicit identity and actual first source time inside the same transaction", async () => {
   await ingestIntelligenceIssues(episode, analysis, details(), tx)
   expect(repo.episodeOccurrence).toHaveBeenCalledWith(
     "1",
     "10",
-    JSON.stringify(["BUSINESS", "delivery", "order-1"]),
+    JSON.stringify(["BUSINESS", "order-1"]),
     "delivery:order-1",
+    "order-1",
     tx,
   )
   expect(repo.insert).toHaveBeenCalledWith(
@@ -261,6 +279,23 @@ test("updates only pending evidence once without reassigning moved commitments",
     refs: ["m1"],
   })
   expect(patch).not.toHaveProperty("issueId")
+})
+test("accepts a deadline with an offset and stores it in UTC", async () => {
+  repo.commitments.mockResolvedValue([])
+  const promise = commitmentCandidate.parse({
+    ...promiseCandidate,
+    dueAt: "2026-12-30T17:00:00+07:00",
+  })
+  await ingestIntelligenceIssues(
+    episode,
+    analysis,
+    details({ issues: [], commitments: [promise] }),
+    tx,
+  )
+  expect(repo.insertCommitment).toHaveBeenCalledWith(
+    expect.objectContaining({ dueAt: new Date("2026-12-30T10:00:00Z") }),
+    expect.anything(),
+  )
 })
 test("contradictory normalized keys reject before writes", async () => {
   await expect(
@@ -486,8 +521,14 @@ test("retention replays corrections in event order and keeps manual priority aft
             outcome: null,
           },
         },
+        createdAt: new Date("2026-12-04"),
       },
-      { id: "9", type: "CORRECT", payload: { request } },
+      {
+        id: "9",
+        type: "CORRECT",
+        payload: { request },
+        createdAt: new Date("2026-12-03"),
+      },
     ],
   })
   await restoreRetainedIssue("1", "30", tx)
@@ -503,4 +544,268 @@ test("retention replays corrections in event order and keeps manual priority aft
     },
     tx,
   )
+})
+
+const correctionRequest = {
+  operationId: "00112233-4455-4677-8899-aabbccddeeff",
+  command: "CORRECT",
+  issueId: "30",
+  expectedVersion: 1,
+  targetId: null,
+  targetVersion: null,
+  occurrenceIds: [],
+  commitmentIds: [],
+  commitmentId: null,
+  reviewId: null,
+  acceptMatch: null,
+  title: null,
+  state: "CLOSED",
+  outcome: "RESOLVED",
+  priority: null,
+  reason: "Customer confirmed by phone",
+  evidence: null,
+}
+
+test("an occurrence the newest analysis of its episode no longer cites is superseded", () => {
+  const old = occurrence("1", "a", "UNRESOLVED", { analysisId: "19" })
+  const renamed = occurrence("2", "b", "RESOLVED", { analysisId: "20" })
+  expect(aggregateIssueOccurrences([old, renamed])).toMatchObject({
+    outcome: "RESOLVED",
+    state: "CLOSED",
+  })
+  // An issue the newest analysis did not see keeps its last outcome.
+  expect(aggregateIssueOccurrences([old]).outcome).toBe("UNRESOLVED")
+})
+
+test("the newest episode decides the outcome of an issue merged across episodes", async () => {
+  const merged = [
+    occurrence("1", "a", "UNRESOLVED", { episodeId: "9", analysisId: "15" }),
+    occurrence("2", "b", "RESOLVED", { episodeId: "10", analysisId: "20" }),
+  ]
+  expect(aggregateIssueOccurrences(merged)).toMatchObject({
+    outcome: "RESOLVED",
+    state: "CLOSED",
+    priority: "HIGH",
+  })
+  repo.outcomeSources.mockResolvedValue(merged)
+  await ingestIntelligenceIssues(episode, analysis, details(), tx)
+  expect(repo.update).toHaveBeenCalledWith(
+    "1",
+    "30",
+    expect.objectContaining({
+      outcome: "RESOLVED",
+      state: "CLOSED",
+      // The cited message's send time, not the analysis time.
+      firstResolvedAt: new Date("2026-12-01T01:00:00Z"),
+    }),
+    tx,
+  )
+})
+
+test("resolution time follows the newest cited message and the audit records the transition", async () => {
+  const idleAnalysis = {
+    ...analysis,
+    analyzedAt: new Date("2026-12-02T01:10:00Z"),
+    sources: [
+      { createdAt: "2026-12-01T01:00:00Z" },
+      { createdAt: "2026-12-01T01:10:00Z" },
+    ],
+  } as ConversationAnalysisModel
+  repo.outcomeSources.mockResolvedValue([
+    occurrence("40", "delivery", "RESOLVED"),
+  ])
+  repo.get.mockResolvedValue({
+    id: "30",
+    version: 1,
+    outcome: "WAITING_BUSINESS",
+    firstResolvedAt: null,
+  })
+  await ingestIntelligenceIssues(
+    episode,
+    idleAnalysis,
+    details({
+      issues: [{ ...candidate, outcome: "RESOLVED", refs: ["m1", "m2"] }],
+    }),
+    tx,
+  )
+  // Reported at m1, resolved at m2: about 0.17h, not the 24h idle delay.
+  expect(repo.update).toHaveBeenCalledWith(
+    "1",
+    "30",
+    expect.objectContaining({
+      firstResolvedAt: new Date("2026-12-01T01:10:00Z"),
+    }),
+    tx,
+  )
+  expect(repo.event).toHaveBeenCalledWith(
+    expect.objectContaining({
+      payload: expect.objectContaining({ outcomeChanged: true }),
+    }),
+    tx,
+  )
+})
+
+test("a reanalysis that keeps a matched issue resolved records no transition", async () => {
+  repo.matching.mockResolvedValue([
+    { id: "30", businessKey: "order-1", intent: "delivery", state: "CLOSED" },
+  ])
+  repo.get.mockResolvedValue({
+    id: "30",
+    version: 2,
+    outcome: "RESOLVED",
+    firstResolvedAt: new Date("2026-11-20"),
+  })
+  repo.outcomeSources.mockResolvedValue([
+    occurrence("40", "delivery", "RESOLVED"),
+  ])
+  await ingestIntelligenceIssues(
+    episode,
+    analysis,
+    details({ issues: [{ ...candidate, outcome: "RESOLVED" }] }),
+    tx,
+  )
+  expect(repo.event).toHaveBeenCalledWith(
+    expect.objectContaining({
+      payload: expect.objectContaining({ outcomeChanged: false }),
+    }),
+    tx,
+  )
+  expect(repo.update).toHaveBeenCalledWith(
+    "1",
+    "30",
+    expect.objectContaining({ firstResolvedAt: new Date("2026-11-20") }),
+    tx,
+  )
+})
+
+test("one order under two intent labels in one response is one issue", async () => {
+  await ingestIntelligenceIssues(
+    episode,
+    analysis,
+    details({
+      issues: [
+        { ...candidate, key: "refund", intent: "Yêu cầu hoàn tiền" },
+        {
+          ...candidate,
+          key: "refund_order",
+          intent: "Hoàn tiền đơn hàng",
+          outcome: "RESOLVED",
+          refs: ["m2"],
+        },
+      ],
+    }),
+    tx,
+  )
+  expect(repo.insertOccurrence).toHaveBeenCalledTimes(1)
+  expect(repo.insertOccurrence).toHaveBeenCalledWith(
+    expect.objectContaining({
+      candidateKey: JSON.stringify(["BUSINESS", "order-1"]),
+      outcome: "PARTIALLY_RESOLVED",
+      refs: ["m1", "m2"],
+    }),
+    tx,
+  )
+})
+
+test("a staff correction survives a reanalysis that cites no newer message", async () => {
+  repo.outcomeSources.mockResolvedValue([
+    occurrence("40", "delivery", "UNRESOLVED", {
+      evidenceAt: Date.parse("2026-12-01T01:00:00Z"),
+    } as Partial<CustomerIssueOccurrenceModel>),
+  ])
+  repo.retainedHistory.mockResolvedValue({
+    firstResolvedAt: null,
+    corrections: [
+      {
+        id: "7",
+        type: "CORRECT",
+        payload: { request: correctionRequest },
+        createdAt: new Date("2026-12-01T02:00:00Z"),
+      },
+    ],
+  })
+  await ingestIntelligenceIssues(episode, analysis, details(), tx)
+  expect(repo.update).toHaveBeenCalledWith(
+    "1",
+    "30",
+    expect.objectContaining({ outcome: "RESOLVED", state: "CLOSED" }),
+    tx,
+  )
+})
+
+test("a message sent after the correction lets the analysis reopen the issue", async () => {
+  repo.outcomeSources.mockResolvedValue([
+    occurrence("40", "delivery", "UNRESOLVED", {
+      evidenceAt: Date.parse("2026-12-01T03:00:00Z"),
+    } as Partial<CustomerIssueOccurrenceModel>),
+  ])
+  repo.retainedHistory.mockResolvedValue({
+    firstResolvedAt: null,
+    corrections: [
+      {
+        id: "7",
+        type: "CORRECT",
+        payload: { request: correctionRequest },
+        createdAt: new Date("2026-12-01T02:00:00Z"),
+      },
+    ],
+  })
+  await ingestIntelligenceIssues(episode, analysis, details(), tx)
+  expect(repo.update).toHaveBeenCalledWith(
+    "1",
+    "30",
+    expect.objectContaining({ outcome: "UNRESOLVED", state: "OPEN" }),
+    tx,
+  )
+})
+
+test("known findings give the model each issue's original key once", async () => {
+  repo.knownIssues.mockResolvedValue([
+    {
+      candidateKey: JSON.stringify(["BUSINESS", "order-1"]),
+      outcome: "WAITING_BUSINESS",
+      title: "Delivery delayed",
+      intent: "delivery",
+      businessKey: "order-1",
+      details: [candidate],
+    },
+    {
+      candidateKey: JSON.stringify(["BUSINESS", "delivery", "order-1"]),
+      outcome: "UNRESOLVED",
+      title: "Delivery delayed",
+      intent: "delivery",
+      businessKey: "order-1",
+      details: null,
+    },
+    {
+      candidateKey: JSON.stringify(["CANDIDATE", "callback"]),
+      outcome: "UNKNOWN",
+      title: "Callback",
+      intent: "callback",
+      businessKey: null,
+      details: null,
+    },
+  ])
+  repo.commitments.mockResolvedValue([
+    { candidateKey: "call", description: "Call back", state: "PENDING" },
+  ])
+  expect(await knownEpisodeFindings("1", "10", tx)).toEqual({
+    issues: [
+      {
+        key: "delivery",
+        title: "Delivery delayed",
+        intent: "delivery",
+        businessKey: "order-1",
+        outcome: "WAITING_BUSINESS",
+      },
+      {
+        key: "callback",
+        title: "Callback",
+        intent: "callback",
+        businessKey: null,
+        outcome: "UNKNOWN",
+      },
+    ],
+    commitments: [{ key: "call", description: "Call back", state: "PENDING" }],
+  })
 })

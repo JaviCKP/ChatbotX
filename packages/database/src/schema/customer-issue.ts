@@ -157,9 +157,14 @@ export const customerCommitmentModel = pgTable(
     episodeId: bigintAsString()
       .notNull()
       .references(() => conversationEpisodeModel.id, { onDelete: "cascade" }),
-    analysisId: bigintAsString()
-      .notNull()
-      .references(() => conversationAnalysisModel.id, { onDelete: "cascade" }),
+    // Null once the source analysis is removed: a handled (verified or
+    // cancelled) commitment is a business fact and outlives its AI evidence.
+    analysisId: bigintAsString().references(
+      () => conversationAnalysisModel.id,
+      {
+        onDelete: "set null",
+      },
+    ),
     candidateKey: text().notNull(),
     description: text().notNull(),
     responsibleParty: text(),

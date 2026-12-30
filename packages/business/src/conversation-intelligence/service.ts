@@ -38,6 +38,7 @@ import { intelligenceIssuesEnabled } from "./capabilities"
 import { intelligenceException } from "./exception"
 import {
   ingestIntelligenceIssues,
+  knownEpisodeFindings,
   restoreRetainedIssue,
 } from "./issue-ingestion"
 import {
@@ -47,6 +48,7 @@ import {
   CI_LEASE_MS,
   CI_MAX_ATTEMPTS,
   CI_MAX_MESSAGES,
+  type CI_SENDER_ROLES,
   compareSources,
   eligibleMessage,
   isStaleAnalysis,
@@ -452,7 +454,12 @@ class ConversationIntelligenceService extends BaseService {
         if ((await message.digest) !== source.hash) {
           return null
         }
-        return { source, text: message.text ?? "", sender: message.senderType }
+        return {
+          source,
+          text: message.text ?? "",
+          // eligibleMessage admits only the sender types in CI_SENDER_ROLES.
+          sender: message.senderType as keyof typeof CI_SENDER_ROLES,
+        }
       }),
     )
     return messages.some((message) => message === null)
@@ -618,6 +625,27 @@ class ConversationIntelligenceService extends BaseService {
       })),
       nextCursor: rows.length > 20 ? (rows[19]?.id ?? null) : null,
     }
+  }
+
+  /** Conversation of each readable episode, for a source whose analysis is gone. */
+  async readableEpisodes(
+    input: IntelligenceScope,
+    ids: string[],
+    tx?: Transaction,
+  ) {
+    const readable = new Map<string, string>()
+    const scope = conversationMemberScope.sqlWhere(input.scope)
+    for (let start = 0; start < ids.length; start += 500) {
+      for (const row of await customerIssueRepository.readableEpisodes(
+        input.workspaceId,
+        ids.slice(start, start + 500),
+        scope,
+        tx,
+      )) {
+        readable.set(row.id, row.conversationId)
+      }
+    }
+    return readable
   }
 
   async readableAnalyses(
@@ -905,7 +933,13 @@ class ConversationIntelligenceService extends BaseService {
         },
         tx,
       )
-      return { episode: updated, setting, lease }
+      return {
+        episode: updated,
+        setting,
+        lease,
+        timezone: workspace.timezone,
+        known: await knownEpisodeFindings(job.workspaceId, episode.id, tx),
+      }
     })
   }
 
@@ -1273,6 +1307,11 @@ class ConversationIntelligenceService extends BaseService {
         return
       }
       const issues = await customerIssueRepository.removeDetections(
+        workspaceId,
+        removals,
+        tx,
+      )
+      await customerIssueRepository.removePendingCommitments(
         workspaceId,
         removals,
         tx,

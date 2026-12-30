@@ -57,6 +57,7 @@ export const intelligenceReports = {
     const data = await repository.load({
       ...input,
       previousFrom,
+      timezone,
       scope: conversationMemberScope.sqlWhere(input.scope),
     })
     if (!data) {
@@ -95,8 +96,14 @@ export const intelligenceReports = {
     )
     const byAnalysis = new Map(data.analyses.map((item) => [item.id, item]))
     const verificationValid = new Set<string>()
+    // A handled commitment whose analysis was removed stays a business fact.
+    const sourceValid = (item: {
+      analysisId: string | null
+      state?: string
+    }) =>
+      item.analysisId ? valid.has(item.analysisId) : item.state !== "PENDING"
     for (const commitment of data.commitments) {
-      if (commitment.state !== "VERIFIED") {
+      if (commitment.state !== "VERIFIED" || !commitment.analysisId) {
         verificationValid.add(commitment.id)
         continue
       }
@@ -133,7 +140,7 @@ export const intelligenceReports = {
             !!sources.length &&
             sources.every(
               (item) =>
-                valid.has(item.analysisId) &&
+                sourceValid(item) &&
                 (!("state" in item) || verificationValid.has(item.id)),
             )
           )
@@ -153,7 +160,7 @@ export const intelligenceReports = {
     data.commitments = data.commitments.filter(
       (item) =>
         verificationValid.has(item.id) &&
-        valid.has(item.analysisId) &&
+        sourceValid(item) &&
         (!item.issueId || issueIds.has(item.issueId)),
     )
     data.events = data.events.filter(

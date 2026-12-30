@@ -30,6 +30,24 @@ export function compareSources(a: IntelligenceSource, b: IntelligenceSource) {
   )
 }
 
+/** Order for the model transcript: message time from the channel, not acceptance time. */
+export function compareTranscript(
+  a: IntelligenceSource,
+  b: IntelligenceSource,
+) {
+  return (
+    Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
+    a.id.localeCompare(b.id, "en", { numeric: true })
+  )
+}
+
+/** Eligible sender types and the role the model sees for each. */
+export const CI_SENDER_ROLES = {
+  contact: "customer",
+  user: "agent",
+  bot: "bot",
+} as const satisfies Partial<Record<SourceMessage["senderType"], string>>
+
 export function eligibleMessage(message: SourceMessage): boolean {
   return (
     message.type === "message" &&
@@ -37,9 +55,7 @@ export function eligibleMessage(message: SourceMessage): boolean {
     !message.sendError &&
     (message.messageType === "incoming" ||
       message.messageType === "outgoing") &&
-    (message.senderType === "contact" ||
-      message.senderType === "user" ||
-      message.senderType === "bot") &&
+    Object.hasOwn(CI_SENDER_ROLES, message.senderType) &&
     !!message.text?.trim()
   )
 }
@@ -94,7 +110,10 @@ export function boundedContext<
 >(messages: T[]) {
   const selected: T[] = []
   let characters = 0
-  for (const message of [...messages].reverse()) {
+  const ordered = [...messages].sort((a, b) =>
+    compareTranscript(a.source, b.source),
+  )
+  for (const message of ordered.reverse()) {
     if (
       characters + message.text.length > CI_MAX_CHARACTERS ||
       selected.length >= CI_MAX_MESSAGES

@@ -151,6 +151,10 @@ export const customerIssueRepository = {
       ),
     )
   },
+  /**
+   * Explicit staff corrections still in force. Analysis aggregates (DETECTED) do
+   * not end a correction; only a manual merge, move, split or accepted review does.
+   */
   async retainedHistory(
     workspaceId: string,
     issueId: string,
@@ -180,7 +184,7 @@ export const customerIssueRepository = {
       .where(
         and(
           scope,
-          sql`(${event.type} IN ('DETECTED','MERGE','MOVE','SPLIT') OR
+          sql`(${event.type} IN ('MERGE','MOVE','SPLIT') OR
         (${event.type}='REVIEW' AND ${event.payload}->'request'->>'acceptMatch' = 'true'))`,
         ),
       )
@@ -193,6 +197,7 @@ export const customerIssueRepository = {
         id: event.id,
         type: event.type,
         payload: event.payload,
+        createdAt: event.createdAt,
       })
       .from(event)
       .where(
@@ -205,12 +210,58 @@ export const customerIssueRepository = {
       .orderBy(mask, desc(event.id))
     return { firstResolvedAt: first?.at ?? null, corrections }
   },
+  /** Removes source-less issues. One a person acted on keeps its history. */
   async pruneOrphans(workspaceId: string, tx: DatabaseClient) {
     await tx.execute(sql`DELETE FROM ${issue} WHERE ${issue.id} IN (
       SELECT i.id FROM "CustomerIssue" i WHERE i."workspaceId" = ${workspaceId} AND i."canonicalId" IS NULL
       AND NOT EXISTS (SELECT 1 FROM "CustomerIssueOccurrence" o WHERE o."issueId" = i.id)
       AND NOT EXISTS (SELECT 1 FROM "CustomerCommitment" c WHERE c."issueId" = i.id)
+      AND NOT EXISTS (SELECT 1 FROM "CustomerIssueEvent" e WHERE e."workspaceId" = ${workspaceId} AND e."issueId" = i.id AND e.actor <> 'analysis')
       LIMIT 100)`)
+  },
+  /**
+   * Before analyses are deleted: a pending commitment exists only as AI
+   * evidence and goes with them; a handled one survives (its FK sets null).
+   */
+  async removePendingCommitments(
+    workspaceId: string,
+    analysisIds: string[],
+    tx: DatabaseClient,
+  ) {
+    await tx
+      .delete(commitment)
+      .where(
+        and(
+          eq(commitment.workspaceId, workspaceId),
+          eq(commitment.state, "PENDING"),
+          inArray(commitment.analysisId, analysisIds),
+        ),
+      )
+  },
+  /** Conversation of each episode the caller may read, for sources without an analysis. */
+  readableEpisodes(
+    workspaceId: string,
+    ids: string[],
+    scope?: SQL,
+    tx: DatabaseClient = db,
+  ) {
+    return tx
+      .select({ id: episode.id, conversationId: episode.conversationId })
+      .from(episode)
+      .innerJoin(
+        conversation,
+        and(
+          eq(conversation.id, episode.conversationId),
+          eq(conversation.workspaceId, workspaceId),
+        ),
+      )
+      .where(
+        and(
+          eq(episode.workspaceId, workspaceId),
+          inArray(episode.id, ids),
+          scope,
+        ),
+      )
   },
   list(
     workspaceId: string,
@@ -274,9 +325,9 @@ export const customerIssueRepository = {
       eq(issue.workspaceId, workspaceId),
       eq(issue.contactId, contactId),
       eq(issue.inboxId, inboxId),
-      eq(issue.intent, intent),
       sql`${issue.canonicalId} IS NULL`,
     )
+    // The business key identifies the problem; the intent label may be reworded.
     // Two rows suffice to distinguish a unique exact match from an ambiguous one.
     const exact = businessKey
       ? await tx
@@ -298,8 +349,8 @@ export const customerIssueRepository = {
           eq(issue.state, "OPEN"),
           sql`${issue.outcome} <> 'RESOLVED'`,
           businessKey
-            ? sql`(${issue.businessKey} IS NULL OR ${issue.businessKey} = ${businessKey})`
-            : undefined,
+            ? sql`((${issue.intent} = ${intent} AND ${issue.businessKey} IS NULL) OR ${issue.businessKey} = ${businessKey})`
+            : eq(issue.intent, intent),
         ),
       )
       .orderBy(desc(issue.id))
@@ -320,9 +371,18 @@ export const customerIssueRepository = {
     return tx
       .select({
         id: occurrence.id,
+        episodeId: occurrence.episodeId,
+        analysisId: occurrence.analysisId,
         candidateKey: occurrence.candidateKey,
         priority: occurrence.priority,
         outcome: occurrence.outcome,
+        // Send time of the newest message the occurrence cites (refs are "m<n>").
+        // Epoch milliseconds, so no driver timestamp format is parsed.
+        evidenceAt: sql<number | null>`(
+          SELECT extract(epoch FROM max((s."sources" -> (substr(r.ref, 2)::int - 1) ->> 'createdAt')::timestamptz)) * 1000
+          FROM "ConversationAnalysis" s, jsonb_array_elements_text(${occurrence.refs}) AS r(ref)
+          WHERE s.id = ${occurrence.analysisId} AND s."workspaceId" = ${workspaceId}
+        )`.mapWith(Number),
         legacyIssues: sql<
           NonNullable<typeof analysis.$inferSelect.details>["issues"] | null
         >`${analysis.details}->'issues'`,
@@ -350,8 +410,16 @@ export const customerIssueRepository = {
     episodeId: string,
     candidateKey: string,
     legacyKey: string,
+    businessKey: string | null,
     tx: DatabaseClient,
   ) {
+    // Keys written as ["BUSINESS", intent, businessKey] belong to the same problem.
+    const previous = businessKey
+      ? sql`(CASE WHEN ${occurrence.candidateKey} LIKE '["BUSINESS",%'
+          THEN jsonb_array_length(${occurrence.candidateKey}::jsonb) = 3
+            AND ${occurrence.candidateKey}::jsonb ->> 2 = ${businessKey}
+          ELSE false END)`
+      : sql`false`
     const [row] = await tx
       .select({
         id: occurrence.id,
@@ -374,12 +442,53 @@ export const customerIssueRepository = {
         and(
           eq(occurrence.workspaceId, workspaceId),
           eq(occurrence.episodeId, episodeId),
-          inArray(occurrence.candidateKey, [candidateKey, legacyKey]),
+          sql`(${inArray(occurrence.candidateKey, [candidateKey, legacyKey])} OR ${previous})`,
         ),
       )
-      .orderBy(sql`(${occurrence.candidateKey} = ${candidateKey}) DESC`)
+      .orderBy(
+        sql`(${occurrence.candidateKey} = ${candidateKey}) DESC`,
+        sql`(${occurrence.candidateKey} = ${legacyKey}) DESC`,
+        desc(occurrence.id),
+      )
       .limit(1)
     return row
+  },
+  /** Issues already recorded for an episode, newest first, for key reuse. */
+  knownIssues(workspaceId: string, episodeId: string, tx: DatabaseClient) {
+    return tx
+      .select({
+        candidateKey: occurrence.candidateKey,
+        outcome: occurrence.outcome,
+        title: issue.title,
+        intent: issue.intent,
+        businessKey: issue.businessKey,
+        details: sql<
+          NonNullable<typeof analysis.$inferSelect.details>["issues"] | null
+        >`${analysis.details}->'issues'`,
+      })
+      .from(occurrence)
+      .innerJoin(
+        issue,
+        and(
+          eq(issue.workspaceId, workspaceId),
+          eq(issue.id, occurrence.issueId),
+        ),
+      )
+      .leftJoin(
+        analysis,
+        and(
+          eq(analysis.workspaceId, workspaceId),
+          eq(analysis.id, occurrence.analysisId),
+        ),
+      )
+      .where(
+        and(
+          eq(occurrence.workspaceId, workspaceId),
+          eq(occurrence.episodeId, episodeId),
+        ),
+      )
+      .orderBy(desc(occurrence.id))
+      .limit(50)
   },
   commitments(workspaceId: string, episodeId: string, tx: DatabaseClient = db) {
     return tx.query.customerCommitmentModel.findMany({

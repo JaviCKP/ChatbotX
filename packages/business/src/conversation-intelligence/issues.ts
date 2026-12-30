@@ -43,8 +43,19 @@ class CustomerIssueService {
     tx?: Transaction,
   ) {
     const ids = new Set(
-      [...occurrences, ...commitments].map((source) => source.analysisId),
+      [...occurrences, ...commitments].flatMap((source) =>
+        source.analysisId ? [source.analysisId] : [],
+      ),
     )
+    // A handled commitment whose analysis was removed is read through its episode.
+    const retained = commitments.filter((item) => !item.analysisId)
+    const episodes = retained.length
+      ? await intelligence.readableEpisodes(
+          input,
+          [...new Set(retained.map((item) => item.episodeId))],
+          tx,
+        )
+      : new Map<string, string>()
     const verifiedIds = commitments
       .filter((item) => item.state === "VERIFIED")
       .map((item) => item.id)
@@ -74,7 +85,13 @@ class CustomerIssueService {
       }
     }
     const analyses = await intelligence.readableAnalyses(input, [...ids], tx)
-    const origin = (source: { analysisId: string; episodeId: string }) => {
+    const origin = (source: {
+      analysisId: string | null
+      episodeId: string
+    }) => {
+      if (!source.analysisId) {
+        return episodes.get(source.episodeId) ?? null
+      }
       const record = analyses.get(source.analysisId)
       return record?.episodeId === source.episodeId
         ? record.conversationId
@@ -83,6 +100,10 @@ class CustomerIssueService {
     const readable = (item: CustomerCommitmentModel) => {
       if (!origin(item)) {
         return false
+      }
+      if (!item.analysisId) {
+        // Verified or cancelled before its source was removed: a business fact.
+        return item.state !== "PENDING"
       }
       if (item.state !== "VERIFIED") {
         return true
@@ -363,11 +384,13 @@ class CustomerIssueService {
           if (!origin) {
             throw notFoundException("Commitment source not found")
           }
-          await intelligence.analysis({
-            ...input,
-            conversationId: origin.conversationId,
-            analysisId: commitment.analysisId,
-          })
+          if (commitment.analysisId) {
+            await intelligence.analysis({
+              ...input,
+              conversationId: origin.conversationId,
+              analysisId: commitment.analysisId,
+            })
+          }
           if (request.evidence) {
             await intelligence.evidence({ ...input, ...request.evidence })
           }
@@ -629,7 +652,8 @@ class CustomerIssueService {
     }
     if (
       commitment.version !== request.expectedVersion ||
-      commitment.state !== "PENDING"
+      commitment.state !== "PENDING" ||
+      !commitment.analysisId
     ) {
       throw intelligenceException("conflict", 409)
     }

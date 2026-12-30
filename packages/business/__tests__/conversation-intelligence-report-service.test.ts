@@ -397,3 +397,34 @@ test("processes source windows independently of report length", async () => {
   ])
   expect(mocks.sources).toHaveBeenCalledTimes(101)
 })
+test("a handled commitment keeps counting after its source analysis is removed", async () => {
+  const verifiedAt = new Date("2026-12-03")
+  mocks.load.mockResolvedValue({
+    episodes: [],
+    analyses: [],
+    issues: [],
+    occurrences: [],
+    commitments: [
+      {
+        id: "8",
+        analysisId: null,
+        issueId: null,
+        createdAt: input.from,
+        state: "VERIFIED",
+        verifiedAt,
+      },
+      // A pending commitment without its analysis has no evidence left.
+      {
+        id: "9",
+        analysisId: null,
+        issueId: null,
+        createdAt: input.from,
+        state: "PENDING",
+      },
+    ],
+    events: [],
+  })
+  const report = await intelligenceReports.get(input)
+  expect(report.cards.find((card) => card.id === "C2")?.value).toBe(1)
+  expect(report.cards.find((card) => card.id === "C3")?.value).toBe(0)
+})

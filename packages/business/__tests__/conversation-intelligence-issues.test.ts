@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   commitments: [] as CustomerCommitmentModel[],
   access: vi.fn(),
   analysis: vi.fn(),
+  episodes: vi.fn(),
   evidence: vi.fn(),
   writable: vi.fn(),
 }))
@@ -37,6 +38,7 @@ vi.mock("../src/conversation-intelligence/service", () => ({
       }
       return records
     },
+    readableEpisodes: state.episodes,
     analysis: state.analysis,
     evidence: state.evidence,
   },
@@ -217,6 +219,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   state.access.mockResolvedValue({ contactId: "20" })
   state.analysis.mockResolvedValue({ id: "60" })
+  state.episodes.mockResolvedValue(new Map([["70", "40"]]))
   state.issues = ["1", "2"].map((id) => ({
     id,
     workspaceId: "10",
@@ -661,4 +664,43 @@ test("501 standalone commitments use a separate cursor even with an empty issue 
     (await customerIssueService.list({ ...access, section: "issues" }))
       .commitments,
   ).toEqual([])
+})
+
+test("a handled commitment whose analysis was removed stays readable through its episode", async () => {
+  const retained = {
+    id: "90",
+    workspaceId: "10",
+    issueId: "1",
+    episodeId: "70",
+    analysisId: null,
+    candidateKey: "call",
+    description: "Call back",
+    responsibleParty: null,
+    dueAt: null,
+    refs: ["m1"],
+    state: "VERIFIED",
+    verifiedAt: new Date("2026-12-02"),
+    version: 2,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  } as CustomerCommitmentModel
+  state.commitments = [retained]
+  const detail = await customerIssueService.get({ ...access, issueId: "1" })
+  expect(detail.commitments.map((item) => item.id)).toEqual(["90"])
+  expect(state.episodes).toHaveBeenCalledWith(
+    expect.anything(),
+    ["70"],
+    undefined,
+  )
+  // Without access to the episode's conversation the issue stays hidden.
+  state.episodes.mockResolvedValue(new Map())
+  await expect(
+    customerIssueService.get({ ...access, issueId: "1" }),
+  ).rejects.toThrow("Issue source not found")
+  // A pending commitment cannot outlive its evidence.
+  state.episodes.mockResolvedValue(new Map([["70", "40"]]))
+  state.commitments = [{ ...retained, state: "PENDING", verifiedAt: null }]
+  await expect(
+    customerIssueService.get({ ...access, issueId: "1" }),
+  ).rejects.toThrow("Issue source not found")
 })

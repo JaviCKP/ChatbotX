@@ -24,6 +24,7 @@ vi.mock("../src/server/services/translation-model", () => ({
 }))
 vi.mock("@chatbotx.io/business", () => ({
   CI_DEFAULT_INTENTS: ["support"],
+  CI_SENDER_ROLES: { contact: "customer", user: "agent", bot: "bot" },
   conversationIntelligenceService: {
     assertWritable: mocks.writable,
     getSettings: mocks.settings,
@@ -50,6 +51,8 @@ import {
   effectiveIntelligenceModels,
   listIntelligenceModels,
 } from "../src/server/services/conversation-intelligence-models"
+
+const ANALYSIS_TIME = /Analysis time: \d{4}-\d{2}-\d{2}T/
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -153,11 +156,37 @@ describe("conversation intelligence model policy", () => {
         origin: "automatic" as const,
         language: "vi",
       },
+      timezone: "Asia/Ho_Chi_Minh",
+      known: {
+        issues: [
+          {
+            key: "delivery_problem",
+            title: "Late delivery",
+            intent: "delivery",
+            businessKey: "order-1",
+            outcome: "UNRESOLVED",
+          },
+        ],
+        commitments: [],
+      },
       messages: [
         {
           text: "Help",
-          sender: "contact",
-          source: { id: "42", hash: "internal" },
+          sender: "contact" as const,
+          source: {
+            id: "42",
+            hash: "internal",
+            createdAt: "2026-12-30T01:00:00.000Z",
+          },
+        },
+        {
+          text: "Checking",
+          sender: "user" as const,
+          source: {
+            id: "43",
+            hash: "internal",
+            createdAt: "2026-12-30T01:01:00.000Z",
+          },
         },
       ],
     }
@@ -167,9 +196,30 @@ describe("conversation intelligence model policy", () => {
         modelConfig: expect.objectContaining({ integrationId: "12" }),
       }),
     )
-    expect(JSON.parse(mocks.generate.mock.calls[0]?.[0].prompt)).toEqual([
-      { ref: "m1", text: "Help", sender: "contact" },
+    const call = mocks.generate.mock.calls[0]?.[0]
+    const prompt = JSON.parse(call.prompt)
+    expect(prompt.knownIssues).toEqual([
+      expect.objectContaining({ key: "delivery_problem" }),
     ])
+    expect(prompt.knownCommitments).toEqual([])
+    expect(prompt.messages).toEqual([
+      {
+        ref: "m1",
+        role: "customer",
+        text: "Help",
+        createdAt: "2026-12-30T01:00:00.000Z",
+      },
+      {
+        ref: "m2",
+        role: "agent",
+        text: "Checking",
+        createdAt: "2026-12-30T01:01:00.000Z",
+      },
+    ])
+    expect(call.system).toContain("Reuse the exact key")
+    expect(call.prompt).not.toContain('"role":"user"')
+    expect(call.system).toContain("Workspace timezone: Asia/Ho_Chi_Minh.")
+    expect(call.system).toMatch(ANALYSIS_TIME)
     expect(mocks.generate).toHaveBeenCalledWith(
       expect.objectContaining({
         maxRetries: 0,

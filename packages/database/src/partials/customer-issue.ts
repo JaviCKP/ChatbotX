@@ -48,7 +48,7 @@ export const commitmentCandidate = z.strictObject({
   issueKey: z.string().max(120).nullable(),
   description: z.string().min(1).max(2000),
   responsibleParty: z.string().max(120).nullable(),
-  dueAt: z.iso.datetime().nullable(),
+  dueAt: z.iso.datetime({ offset: true }).nullable(),
   refs: references,
 })
 const finding = z.strictObject({

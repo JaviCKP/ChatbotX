@@ -1,8 +1,5 @@
 import type { Transaction } from "@chatbotx.io/database/client"
-import {
-  type IntelligenceDetails,
-  issueCommand,
-} from "@chatbotx.io/database/partials"
+import type { IntelligenceDetails } from "@chatbotx.io/database/partials"
 import { customerIssueRepository as repository } from "@chatbotx.io/database/repositories"
 import type {
   ConversationAnalysisModel,
@@ -10,12 +7,94 @@ import type {
 } from "@chatbotx.io/database/types"
 import { intelligenceException } from "./exception"
 import {
+  currentIssueIdentity,
   issueIdentity,
   legacyIssueKey,
   matchCustomerIssue,
   normalizeIssueKey,
 } from "./issue-matching"
-import { aggregateIssueOccurrences } from "./issue-outcome"
+import {
+  combineOutcomes,
+  maxPriority,
+  resolveIssueOutcome,
+} from "./issue-outcome"
+
+const KNOWN_LIMIT = 50
+
+/** Earliest or latest send time of the cited messages, or null without a source. */
+function refTime(
+  analysis: ConversationAnalysisModel,
+  refs: string[],
+  mode: "min" | "max",
+) {
+  const times = refs.flatMap((ref) => {
+    const createdAt = analysis.sources[Number(ref.slice(1)) - 1]?.createdAt
+    return createdAt ? [new Date(createdAt).getTime()] : []
+  })
+  if (!times.length) {
+    return null
+  }
+  return new Date(mode === "min" ? Math.min(...times) : Math.max(...times))
+}
+
+/** Earlier findings of an episode, so a reanalysis reuses the same keys. */
+export async function knownEpisodeFindings(
+  workspaceId: string,
+  episodeId: string,
+  tx: Transaction,
+) {
+  const [occurrences, commitments] = await Promise.all([
+    repository.knownIssues(workspaceId, episodeId, tx),
+    repository.commitments(workspaceId, episodeId, tx),
+  ])
+  const issues = new Map<
+    string,
+    {
+      key: string
+      title: string
+      intent: string
+      businessKey: string | null
+      outcome: string
+    }
+  >()
+  for (const row of occurrences) {
+    const identity = currentIssueIdentity(row.candidateKey)
+    if (issues.has(identity)) {
+      continue
+    }
+    const original = row.details?.find(
+      (item) =>
+        issueIdentity(item) === identity ||
+        legacyIssueKey(item) === row.candidateKey,
+    )
+    const parsed: unknown = row.candidateKey.startsWith('["CANDIDATE",')
+      ? JSON.parse(row.candidateKey)
+      : null
+    const key =
+      original?.key ??
+      (Array.isArray(parsed) && typeof parsed[1] === "string"
+        ? parsed[1]
+        : (row.businessKey ?? row.candidateKey))
+    issues.set(identity, {
+      key,
+      title: row.title,
+      intent: row.intent,
+      businessKey: row.businessKey,
+      outcome: row.outcome,
+    })
+  }
+  return {
+    issues: [...issues.values()].slice(0, KNOWN_LIMIT),
+    commitments: commitments.slice(0, KNOWN_LIMIT).map((item) => ({
+      key: item.candidateKey,
+      description: item.description,
+      state: item.state,
+    })),
+  }
+}
+export type KnownEpisodeFindings = Awaited<
+  ReturnType<typeof knownEpisodeFindings>
+>
 
 /** Called inside the analysis commit transaction; no provider calls or independent commit. */
 export async function ingestIntelligenceIssues(
@@ -59,26 +138,47 @@ export async function ingestIntelligenceIssues(
     const previous = issues.get(identity)
     if (
       !(key && intent) ||
-      (identityKeys.has(key) && identityKeys.get(key) !== identity) ||
-      (previous &&
-        JSON.stringify({ ...previous, key }) !== JSON.stringify(normalized))
+      (identityKeys.has(key) && identityKeys.get(key) !== identity)
     ) {
       throw intelligenceException("invalidOutput")
     }
     identityKeys.set(key, identity)
+    if (
+      previous &&
+      JSON.stringify({ ...previous, key }) !== JSON.stringify(normalized)
+    ) {
+      if (!businessKey) {
+        throw intelligenceException("invalidOutput")
+      }
+      // One order under two labels is one problem: keep the first label.
+      issues.set(identity, {
+        ...previous,
+        outcome: combineOutcomes([previous.outcome, normalized.outcome]),
+        priority: maxPriority([previous.priority, normalized.priority]),
+        refs: [...new Set([...previous.refs, ...normalized.refs])],
+      })
+      continue
+    }
     issues.set(identity, normalized)
   }
   const issueIds = new Map<string, string>()
   const touched = new Map<string, number>()
+  const created = new Set<string>()
+  // Messages this analysis cites per issue: their time dates a resolution.
+  const cited = new Map<string, string[]>()
+  const cite = (issueId: string, refs: string[]) =>
+    cited.set(issueId, [...(cited.get(issueId) ?? []), ...refs])
   for (const [candidateKey, candidate] of issues) {
     // Old episodes used an unescaped delimiter. Only reuse such a row if its
     // original analysis confirms the identity, including after a manual move.
+    // Keys of the ["BUSINESS", intent, businessKey] format match by business key.
     const legacyKey = legacyIssueKey(candidate)
     const stored = await repository.episodeOccurrence(
       workspaceId,
       episode.id,
       candidateKey,
       legacyKey,
+      candidate.businessKey,
       tx,
     )
     const existing =
@@ -109,6 +209,7 @@ export async function ingestIntelligenceIssues(
       }
       touched.set(issue.id, (touched.get(issue.id) ?? issue.version) + 1)
       issueIds.set(candidateKey, existing.issueId)
+      cite(issue.id, candidate.refs)
       continue
     }
     const intent = normalizeIssueKey(candidate.intent)
@@ -137,23 +238,19 @@ export async function ingestIntelligenceIssues(
           outcome: candidate.outcome,
           priority: candidate.priority,
           version: 1,
-          firstReportedAt: new Date(
-            Math.min(
-              ...candidate.refs.map((ref) =>
-                new Date(
-                  analysis.sources[Number(ref.slice(1)) - 1]?.createdAt ??
-                    episode.startedAt,
-                ).getTime(),
-              ),
-            ),
-          ),
+          firstReportedAt:
+            refTime(analysis, candidate.refs, "min") ?? episode.startedAt,
           firstResolvedAt: null,
         },
         tx,
       ))
     const version = touched.get(issue.id) ?? issue.version
     touched.set(issue.id, matching.match ? version + 1 : version)
+    if (!matching.match) {
+      created.add(issue.id)
+    }
     issueIds.set(candidateKey, issue.id)
+    cite(issue.id, candidate.refs)
     await repository.insertOccurrence(
       {
         workspaceId,
@@ -179,16 +276,29 @@ export async function ingestIntelligenceIssues(
     if (!issue) {
       throw new Error("Issue missing during analysis transaction")
     }
-    const aggregate = aggregateIssueOccurrences(occurrences)
+    // Staff corrections survive a reanalysis unless newer messages are cited.
+    const { corrections } = await repository.retainedHistory(
+      workspaceId,
+      id,
+      tx,
+    )
+    const aggregate = resolveIssueOutcome(occurrences, corrections)
+    // A new issue has no earlier outcome, so its first one is a change.
+    const outcomeChanged =
+      created.has(id) || issue.outcome !== aggregate.outcome
     await repository.update(
       workspaceId,
       id,
       {
         ...aggregate,
         version,
+        // Resolution time is when the resolving messages were sent, not analysis time.
         firstResolvedAt:
           issue.firstResolvedAt ??
-          (aggregate.outcome === "RESOLVED" ? analysis.analyzedAt : null),
+          (aggregate.outcome === "RESOLVED"
+            ? (refTime(analysis, cited.get(id) ?? [], "max") ??
+              analysis.analyzedAt)
+            : null),
       },
       tx,
     )
@@ -204,6 +314,7 @@ export async function ingestIntelligenceIssues(
           episodeId: episode.id,
           analysisId: analysis.id,
           ...aggregate,
+          outcomeChanged,
         },
       },
       tx,
@@ -274,28 +385,12 @@ export async function restoreRetainedIssue(
   if (occurrences.length > 500) {
     throw intelligenceException("tooManyOccurrences")
   }
-  const aggregate = aggregateIssueOccurrences(occurrences)
   const { firstResolvedAt, corrections } = await repository.retainedHistory(
     workspaceId,
     issueId,
     tx,
   )
-  for (const event of corrections.sort((a, b) =>
-    BigInt(a.id) < BigInt(b.id) ? -1 : 1,
-  )) {
-    const request = issueCommand.parse(event.payload.request)
-    if (event.type === "REOPEN") {
-      aggregate.state = "OPEN"
-      aggregate.outcome =
-        request.outcome && request.outcome !== "RESOLVED"
-          ? request.outcome
-          : "WAITING_BUSINESS"
-    } else {
-      aggregate.state = request.state ?? aggregate.state
-      aggregate.outcome = request.outcome ?? aggregate.outcome
-    }
-    aggregate.priority = request.priority ?? aggregate.priority
-  }
+  const aggregate = resolveIssueOutcome(occurrences, corrections)
   await repository.update(
     workspaceId,
     issueId,

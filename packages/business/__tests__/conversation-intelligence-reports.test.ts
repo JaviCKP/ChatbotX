@@ -240,6 +240,54 @@ describe("conversation intelligence metrics", () => {
         label: "Delay",
       }),
     ])
+    // A finding the newest analysis no longer reports is not active.
+    expect(
+      calculate(
+        data({
+          episodes: [
+            {
+              id: "40",
+              conversationId: "80",
+              contactId: "20",
+              startedAt: from,
+              jobState: "completed",
+            } as ConversationEpisodeModel,
+          ],
+          analyses: [
+            analysis({ details }),
+            analysis({
+              id: "51",
+              versionNo: 2,
+              analyzedAt: new Date("2026-12-03"),
+              details: { ...details, findings: [] },
+            }),
+          ],
+        }),
+      ).get("B4")?.value,
+    ).toBe(0)
+  })
+  test("a reanalysis that keeps an issue resolved is not a new resolution", () => {
+    const resolvedEarlier = calculate(
+      data({
+        issues: [issue({ outcome: "RESOLVED", state: "CLOSED" })],
+        events: [
+          event({ payload: { outcome: "RESOLVED", outcomeChanged: false } }),
+        ],
+      }),
+    )
+    expect(resolvedEarlier.get("O3")?.value).toBe(0)
+    expect(resolvedEarlier.get("I6")?.value).toBe(0)
+    expect(
+      resolvedEarlier
+        .get("I7")
+        ?.rows.filter((row) => row.series === "resolved"),
+    ).toEqual([])
+    expect(resolvedEarlier.get("O2")?.value).toBe(100)
+    // Events written before the flag existed keep counting as resolutions.
+    expect(
+      calculate(data({ issues: [issue()], events: [event()] })).get("O3")
+        ?.value,
+    ).toBe(1)
   })
 })
 test("matching requires a stable business entity and treats missing identity as a review proposal", () => {
@@ -266,6 +314,16 @@ test("matching requires a stable business entity and treats missing identity as 
     ]).proposal?.id,
   ).toBe("1")
   expect(normalizeIssueKey("  ORDER-1 ")).toBe("order-1")
+  // The order identifies the problem; a reworded intent still matches.
+  expect(
+    matchCustomerIssue({ ...candidate, intent: "Hoàn tiền đơn hàng" }, [
+      issue(),
+    ]).match?.id,
+  ).toBe("1")
+  // Two issues on the same order stay a review proposal.
+  expect(
+    matchCustomerIssue(candidate, [issue(), issue({ id: "2" })]).match,
+  ).toBeUndefined()
 })
 
 test("daily outcomes retain each day and resolutions deduplicate per issue per day", () => {
@@ -341,7 +399,7 @@ test("same timestamp uses numeric event order and a reopen retains the resolutio
   expect(cards.get("O3")?.value).toBe(1)
 })
 
-test("metadata-only corrections cannot add resolved outcomes and later jobs cannot rewrite historical coverage", () => {
+test("metadata-only corrections cannot add resolutions and later jobs cannot rewrite historical coverage", () => {
   const episodes = [
     {
       id: "40",
@@ -363,7 +421,8 @@ test("metadata-only corrections cannot add resolved outcomes and later jobs cann
     }),
   )
   expect(cards.get("O3")?.value).toBe(0)
-  expect(cards.get("O2")?.value).toBeNull()
+  // O2 measures the state at period end, so an unchanged outcome still counts.
+  expect(cards.get("O2")?.value).toBe(100)
   expect(cards.get("O7")?.rows).toEqual([
     { label: "UNKNOWN", value: 1, series: null },
   ])

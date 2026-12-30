@@ -1,0 +1,69 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b4e456f6-e2b9-4132-b114-5e2a3d56ae38",
+  "prevIds": [
+    "8fecc122-1279-4713-b557-8ebabe003dbf"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "CustomerCommitment",
+        "analysisId"
+      ],
+      "writes": [
+        "s|colprop|public.CustomerCommitment.analysisId.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|col|public.CustomerCommitment.analysisId"
+      ],
+      "sqlHash": "3a71f5a4b4750399"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerCommitment"
+      ],
+      "writes": [
+        "s|fk|public.CustomerCommitment.CustomerCommitment_analysisId_ConversationAnalysis_id_fkey",
+        "n|fk|public.CustomerCommitment.CustomerCommitment_analysisId_ConversationAnalysis_id_fkey",
+        "e|fk|public.CustomerCommitment.CustomerCommitment_analysisId_ConversationAnalysis_id_fkey",
+        "n|con|public.CustomerCommitment.CustomerCommitment_analysisId_ConversationAnalysis_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCommitment",
+        "n|sch|public",
+        "n|tbl|public.ConversationAnalysis",
+        "n|sch|public",
+        "n|col|public.CustomerCommitment.analysisId",
+        "n|col|public.ConversationAnalysis.id",
+        "e|uniqueness|public.ConversationAnalysis.id"
+      ],
+      "sqlHash": "b9a046142fe11ba3"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"CustomerCommitment\",\"analysisId\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"CustomerCommitment\",\"CustomerCommitment_analysisId_ConversationAnalysis_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { and, db, eq, inArray, or, type SQL, sql } from "../../client"
+import { and, db, desc, eq, inArray, or, type SQL, sql } from "../../client"
 import {
   conversationAnalysisModel as analysis,
   customerCommitmentModel as commitment,
@@ -13,7 +13,11 @@ import {
 type ReportWindow = {
   workspaceId: string
   previousFrom: Date
+  /** Start of the current period; [previousFrom, from) is the previous one. */
+  from: Date
   to: Date
+  /** IANA timezone that defines report days. */
+  timezone: string
   scope?: SQL
   inboxIds?: string[]
   channels?: string[]
@@ -56,11 +60,13 @@ const limit = 10_001
 export const intelligenceReportRepository = {
   visibleEpisodes,
   async load(input: ReportWindow) {
-    const { workspaceId, previousFrom, to } = input
+    const { workspaceId, previousFrom, from, to, timezone } = input
     const visible = visibleEpisodes(input)
     const period = (field: SQL) =>
       sql`${field} >= ${previousFrom} AND ${field} < ${to}`
     const eventPeriod = period(sql`${event.createdAt}`)
+    // Which of the two compared periods a row falls in.
+    const bucket = (field: SQL) => sql`(${field} >= ${from})`
     const relevantCommitment = or(
       eq(commitment.state, "PENDING"),
       period(sql`${commitment.createdAt}`),
@@ -176,6 +182,23 @@ export const intelligenceReportRepository = {
     const aliasIds = issues
       .filter((item) => item.canonicalId)
       .map((item) => item.id)
+    // An analysis that left the outcome unchanged matters only as the issue's
+    // last state of a report day; outcome changes and staff events always count.
+    // row_number, not DISTINCT ON: each bound parameter is a distinct expression.
+    const lastDailyDetections = sql`SELECT d.id FROM (
+      SELECT ${event.id} AS id, row_number() OVER (
+        PARTITION BY ${event.issueId}, ${bucket(sql`${event.createdAt}`)},
+          (${event.createdAt} AT TIME ZONE ${timezone})::date
+        ORDER BY ${event.createdAt} DESC, ${event.id} DESC
+      ) AS rank
+      FROM ${event}
+      WHERE ${and(
+        eq(event.workspaceId, workspaceId),
+        eq(event.type, "DETECTED"),
+        eventPeriod,
+        inArray(event.issueId, ids),
+      )}
+    ) d WHERE d.rank = 1`
     const events = await db
       .select()
       .from(event)
@@ -183,7 +206,15 @@ export const intelligenceReportRepository = {
         and(
           eq(event.workspaceId, workspaceId),
           or(
-            and(eventPeriod, inArray(event.issueId, ids)),
+            and(
+              eventPeriod,
+              inArray(event.issueId, ids),
+              or(
+                sql`${event.type} <> 'DETECTED'`,
+                sql`coalesce(${event.payload}->>'outcomeChanged','true') <> 'false'`,
+                sql`${event.id} IN (${lastDailyDetections})`,
+              ),
+            ),
             // A later merge changed the live canonicalId, but not these issues' identity at period end.
             aliasIds.length
               ? and(
@@ -212,7 +243,9 @@ export const intelligenceReportRepository = {
       return null
     }
     const linked = new Set(
-      [...occurrences, ...commitments].map((item) => item.analysisId),
+      [...occurrences, ...commitments].flatMap((item) =>
+        item.analysisId ? [item.analysisId] : [],
+      ),
     )
     for (const row of events) {
       if (
@@ -237,7 +270,22 @@ export const intelligenceReportRepository = {
         }
       }
     }
-    // Only pre-window findings in conversations with findings in the window can affect first-seen.
+    // Each period reads only the newest version of an episode.
+    const latestVersions = sql`SELECT v.id FROM (
+      SELECT ${analysis.id} AS id, row_number() OVER (
+        PARTITION BY ${analysis.episodeId}, ${bucket(sql`${analysis.analyzedAt}`)}
+        ORDER BY ${analysis.versionNo} DESC
+      ) AS rank
+      FROM ${analysis}
+      WHERE ${and(
+        eq(analysis.workspaceId, workspaceId),
+        inArray(analysis.episodeId, visible),
+        period(sql`${analysis.analyzedAt}`),
+      )}
+    ) v WHERE v.rank = 1`
+    // B4 dates a finding by its unbroken run of versions per conversation. That
+    // needs every window version of a conversation with findings, plus its last
+    // earlier version: a run already open then started before both periods.
     const findingChats = db
       .select({ id: episode.conversationId })
       .from(analysis)
@@ -249,6 +297,23 @@ export const intelligenceReportRepository = {
           period(sql`${analysis.analyzedAt}`),
           sql`jsonb_array_length(${analysis.details}->'findings')>0`,
         ),
+      )
+    const earlierRuns = db
+      .selectDistinctOn([episode.conversationId], { id: analysis.id })
+      .from(analysis)
+      .innerJoin(episode, eq(episode.id, analysis.episodeId))
+      .where(
+        and(
+          eq(analysis.workspaceId, workspaceId),
+          inArray(episode.id, visible),
+          inArray(episode.conversationId, findingChats),
+          sql`${analysis.analyzedAt} < ${previousFrom}`,
+        ),
+      )
+      .orderBy(
+        episode.conversationId,
+        desc(analysis.analyzedAt),
+        desc(analysis.id),
       )
     const rows = await db
       .select({
@@ -274,13 +339,13 @@ export const intelligenceReportRepository = {
           eq(analysis.workspaceId, workspaceId),
           inArray(analysis.episodeId, visible),
           or(
-            period(sql`${analysis.analyzedAt}`),
+            sql`${analysis.id} IN (${latestVersions})`,
             inArray(analysis.id, [...linked]),
             and(
-              sql`${analysis.analyzedAt}<${previousFrom}`,
-              sql`jsonb_array_length(${analysis.details}->'findings')>0`,
+              period(sql`${analysis.analyzedAt}`),
               inArray(episode.conversationId, findingChats),
             ),
+            inArray(analysis.id, earlierRuns),
           ),
         ),
       )

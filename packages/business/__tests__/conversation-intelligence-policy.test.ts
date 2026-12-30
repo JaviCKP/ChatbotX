@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest"
 import {
   acceptanceOf,
   boundedContext,
+  CI_SENDER_ROLES,
   eligibleMessage,
   normalizeIntents,
 } from "../src/conversation-intelligence/policy"
@@ -125,5 +126,33 @@ describe("conversation intelligence source contract", () => {
         messages.map((item) => ({ ...item, text: "a".repeat(1000) })),
       ),
     ).toHaveLength(48)
+  })
+  test("orders the transcript by message time, not acceptance time", () => {
+    const source = (id: string, createdAt: string, acceptedAt: string) => ({
+      id,
+      hash: "hash",
+      createdAt,
+      acceptedAt,
+    })
+    // The question arrived late (webhook delay) but was sent before the answer.
+    const question = {
+      text: "Where is my order?",
+      source: source("10", "2026-12-27T01:00:00Z", "2026-12-27T01:05:00Z"),
+    }
+    const answer = {
+      text: "It ships today.",
+      source: source("9", "2026-12-27T01:02:00Z", "2026-12-27T01:02:00Z"),
+    }
+    expect(boundedContext([answer, question])).toEqual([question, answer])
+  })
+  test("maps every eligible sender type to a model role", () => {
+    for (const senderType of Object.keys(CI_SENDER_ROLES)) {
+      expect(
+        eligibleMessage(
+          message({ senderType: senderType as MessageModel["senderType"] }),
+        ),
+      ).toBe(true)
+    }
+    expect(eligibleMessage(message({ senderType: "system" }))).toBe(false)
   })
 })

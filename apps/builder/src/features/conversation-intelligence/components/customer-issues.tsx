@@ -239,12 +239,14 @@ export function CustomerIssues({
             </Badge>
             <p>{commitment.description}</p>
             <p>{commitment.responsibleParty}</p>
-            <EvidenceLinks
-              analysisId={commitment.analysisId}
-              conversationId={commitment.conversationId}
-              refs={commitment.refs}
-              workspaceId={workspaceId}
-            />
+            {commitment.analysisId && (
+              <EvidenceLinks
+                analysisId={commitment.analysisId}
+                conversationId={commitment.conversationId}
+                refs={commitment.refs}
+                workspaceId={workspaceId}
+              />
+            )}
             {capabilities.data.canVerify && commitment.state === "PENDING" && (
               <IssueEditor
                 commitment={commitment}
@@ -370,12 +372,14 @@ function IssueDetail({
             </p>
           )}
           <p>{t(commitmentStates[commitment.state])}</p>
-          <EvidenceLinks
-            analysisId={commitment.analysisId}
-            conversationId={commitment.conversationId}
-            refs={commitment.refs}
-            workspaceId={workspaceId}
-          />
+          {commitment.analysisId && (
+            <EvidenceLinks
+              analysisId={commitment.analysisId}
+              conversationId={commitment.conversationId}
+              refs={commitment.refs}
+              workspaceId={workspaceId}
+            />
+          )}
           {capabilities.canVerify && commitment.state === "PENDING" && (
             <IssueEditor
               commitment={commitment}

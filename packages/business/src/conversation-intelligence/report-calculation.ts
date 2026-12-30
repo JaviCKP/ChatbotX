@@ -10,8 +10,9 @@ import {
 type Data = NonNullable<
   Awaited<ReturnType<typeof intelligenceReportRepository.load>>
 >
+/** The issue's outcome after the event, whether or not the event changed it. */
 function outcomeOf(event: Data["events"][number]) {
-  if (event.type === "VERIFY" || event.payload.outcomeChanged === false) {
+  if (event.type === "VERIFY") {
     return null
   }
   const raw = event.payload.request
@@ -150,12 +151,14 @@ export function calculateIntelligenceReports(
     if (!byId.has(id) || byId.get(id)) {
       continue
     }
+    // O2/O5 measure state, so every event counts. O3/I6/I7 count only a
+    // transition into RESOLVED; events written before the flag existed count.
     issueOutcomes.set(id, { outcome, at: event.createdAt })
     dailyOutcomes.set(`${id}:${day(event.createdAt)}`, {
       outcome,
       at: event.createdAt,
     })
-    if (outcome === "RESOLVED") {
+    if (outcome === "RESOLVED" && event.payload.outcomeChanged !== false) {
       resolved.set(id, event.createdAt)
       dailyResolved.set(`${id}:${day(event.createdAt)}`, event.createdAt)
     }
@@ -263,16 +266,14 @@ export function calculateIntelligenceReports(
     newIssues.length,
     count(newIssues, (issue) => issue.intent).sort((a, b) => b.value - a.value),
   )
-  const findings = new Map<
+  type Finding = NonNullable<
+    Data["analyses"][number]["details"]
+  >["findings"][number]
+  // Per conversation, only the newest analysis's findings are current. A code
+  // dates from the first version of the unbroken run of versions citing it.
+  const findingRuns = new Map<
     string,
-    {
-      at: Date
-      conversationId: string
-      contactId: string
-      finding: NonNullable<
-        Data["analyses"][number]["details"]
-      >["findings"][number]
-    }
+    { contactId: string; codes: Map<string, { at: Date; finding: Finding }> }
   >()
   const episodesById = new Map(data.episodes.map((row) => [row.id, row]))
   for (const analysis of data.analyses
@@ -286,17 +287,27 @@ export function calculateIntelligenceReports(
     if (!episode?.conversationId) {
       continue
     }
+    const previous = findingRuns.get(episode.conversationId)?.codes
+    const codes = new Map<string, { at: Date; finding: Finding }>()
     for (const finding of analysis.details?.findings ?? []) {
-      const key = `${episode.conversationId}:${finding.code}`
-      findings.set(key, {
-        conversationId: episode.conversationId,
-        contactId: episode.contactId,
-        at: findings.get(key)?.at ?? analysis.analyzedAt,
+      codes.set(finding.code, {
+        at: previous?.get(finding.code)?.at ?? analysis.analyzedAt,
         finding,
       })
     }
+    findingRuns.set(episode.conversationId, {
+      contactId: episode.contactId,
+      codes,
+    })
   }
-  const activeFindings = [...findings.values()].filter(
+  const findings = [...findingRuns].flatMap(([conversationId, run]) =>
+    [...run.codes.values()].map((item) => ({
+      ...item,
+      conversationId,
+      contactId: run.contactId,
+    })),
+  )
+  const activeFindings = findings.filter(
     (item) => inPeriod(item.at, from, to) && item.finding.status !== "CLOSED",
   )
   set(

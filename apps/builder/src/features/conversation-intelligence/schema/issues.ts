@@ -61,7 +61,11 @@ const commitmentResource = z.object({
   issueId: id.nullable(),
   episodeId: id,
   conversationId: id,
-  analysisId: id,
+  analysisId: id
+    .nullable()
+    .describe(
+      "Source analysis. Null when it was removed after the commitment was verified or cancelled.",
+    ),
   description: z.string(),
   responsibleParty: z.string().nullable(),
   dueAt: z.coerce.date().nullable(),

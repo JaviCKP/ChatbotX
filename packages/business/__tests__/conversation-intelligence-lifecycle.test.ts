@@ -9,6 +9,7 @@ import { beforeEach, expect, test, vi } from "vitest"
 const r = vi.hoisted(() => ({
   pruneOrphans: vi.fn(),
   removeDetections: vi.fn(),
+  removePendingCommitments: vi.fn(),
   enabled: vi.fn(),
   sources: vi.fn(),
   episodesById: vi.fn(),
@@ -47,7 +48,10 @@ vi.mock("@chatbotx.io/database/repositories", () => ({
   },
   customerIssueRepository: {
     removeDetections: r.removeDetections,
+    removePendingCommitments: r.removePendingCommitments,
     pruneOrphans: r.pruneOrphans,
+    knownIssues: async () => [],
+    commitments: async () => [],
   },
 }))
 vi.mock("../src/conversation/service", () => ({
@@ -541,6 +545,15 @@ test("retention deletes source-invalid analyses and records bounded recovery che
   r.source.mockResolvedValue(null)
   await service.reconcileStorage()
   expect(r.deleteAnalysis).toHaveBeenCalledWith("1", "9", expect.anything())
+  // Pending AI-only commitments go first; handled ones survive the FK set null.
+  expect(r.removePendingCommitments).toHaveBeenCalledWith(
+    "1",
+    ["9"],
+    expect.anything(),
+  )
+  expect(r.removePendingCommitments.mock.invocationCallOrder[0]).toBeLessThan(
+    r.deleteAnalysis.mock.invocationCallOrder[0] ?? 0,
+  )
   expect(r.checkpoint).toHaveBeenCalledWith(
     "1",
     1,
